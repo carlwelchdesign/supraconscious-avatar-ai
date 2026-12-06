@@ -6,7 +6,7 @@ import { detectHighRiskCategories, enforceSafetyShortCircuit } from "./safety-po
 
 export async function classifyJournalSafety(text: string, language: ResponseLanguage = "en"): Promise<SafetyCheck> {
   const deterministic = classifyJournalSafetyLocally(text, language)
-  if (detectHighRiskCategories(text).length > 0) {
+  if (deterministic.severity === "high") {
     return deterministic
   }
 

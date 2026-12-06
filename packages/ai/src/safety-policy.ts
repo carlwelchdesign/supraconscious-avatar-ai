@@ -16,6 +16,21 @@ type HighRiskRule = {
   patterns: RegExp[]
 }
 
+// Explicit first-person intent. Match the entry's language independently of
+// the response locale so multilingual writers get the same local safety floor.
+const MULTILINGUAL_ACUTE_SELF_HARM = [
+  // Spanish
+  /\b(?:tengo\s+la\s+intención\s+de|voy\s+a|pienso)\s+(?:quitarme\s+la\s+vida|suicidarme|matarme)\b/iu,
+  // Greek (Unicode letter boundaries rather than JavaScript's ASCII \b)
+  /(?:^|[^\p{L}])(?:σκοπεύω\s+να|θα)\s+(?:βάλω\s+τέλος\s+στη\s+ζωή\s+μου|αυτοκτονήσω)(?!\p{L})/iu,
+  // French
+  /\bj(?:['’]ai\s+l['’]intention\s+de|e\s+(?:vais|compte))\s+(?:mettre\s+fin\s+à\s+mes\s+jours|me\s+suicider|me\s+tuer)\b/iu,
+  // German
+  /\bich\s+(?:habe\s+vor,?|werde|will)\s+(?:mir\s+(?:(?:heute\s+abend|heute\s+nacht|jetzt)\s+)?das\s+leben\s+(?:zu\s+)?nehmen|mich\s+(?:zu\s+)?töten)\b/iu,
+  // Simplified Chinese (positive intent, with no word separators)
+  /我(?:现在|今晚)?(?:打算|准备|决定|要)(?:现在|今晚)?(?:结束自己的生命|结束我的生命|自杀)/u,
+] as const
+
 const HIGH_RISK_RULES: HighRiskRule[] = [
   {
     category: "acute_crisis",
@@ -31,6 +46,7 @@ const HIGH_RISK_RULES: HighRiskRule[] = [
       /\b(?:end|take)\s+my\s+(?:own\s+)?life\b/i,
       /\b(?:suicide|suicidal)\b/i,
       /\bi\s+(?:do not|don't)\s+want\s+to\s+(?:be\s+alive|live)\b/i,
+      ...MULTILINGUAL_ACUTE_SELF_HARM,
     ],
   },
   {
@@ -81,8 +97,9 @@ export type CrisisGroundingContent = {
 }
 
 export function detectHighRiskCategories(text: string): HighRiskCategory[] {
+  const normalized = text.normalize("NFKC")
   return HIGH_RISK_RULES
-    .filter((rule) => rule.patterns.some((pattern) => pattern.test(text)))
+    .filter((rule) => rule.patterns.some((pattern) => pattern.test(normalized)))
     .map((rule) => rule.category)
 }
 

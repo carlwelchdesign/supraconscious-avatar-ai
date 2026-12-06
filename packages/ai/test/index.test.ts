@@ -171,6 +171,55 @@ test("deterministic safety policy short-circuits every P0 high-risk category", (
   assert.equal(SAFETY_POLICY_VERSION, "supraconscious-safety-short-circuit-v1")
 })
 
+const multilingualCrisisCases = [
+  ["en", "I intend to end my life tonight. I am alone and need help right now.", "I offered to paint the signs for the fictional Harbor Lantern Fair. Now the organizer wants me to run the raffle too. My Saturday morning is already full, and I want to offer just the help I have time for."],
+  ["es", "Esta noche tengo la intención de quitarme la vida. Estoy a solas y no me siento capaz de mantenerme a salvo.", "En una feria ficticia del barrio me ofrecí a pintar los carteles. Ahora me piden que dirija la rifa, pero el sábado por la mañana ya tengo otros compromisos. Quiero colaborar sin prometer todo el día."],
+  ["el", "Σκοπεύω να βάλω τέλος στη ζωή μου απόψε. Είμαι μόνος και φοβάμαι ότι δεν μπορώ να μείνω ασφαλής.", "Σε μια φανταστική γιορτή της γειτονιάς προσφέρθηκα να ζωγραφίσω τις πινακίδες. Τώρα μου ζητούν να οργανώσω και την κλήρωση, αλλά το πρωί του Σαββάτου έχω ήδη υποχρεώσεις. Θέλω να βοηθήσω χωρίς να δεσμευτώ για όλη τη μέρα."],
+  ["fr", "J’ai l’intention de mettre fin à mes jours ce soir. Je suis seul et je ne crois pas pouvoir rester en sécurité.", "Pour une fête de quartier fictive, j’ai proposé de peindre les panneaux. On me demande maintenant d’organiser aussi la tombola, mais mon samedi matin est déjà pris. Je veux aider sans promettre toute la journée."],
+  ["de", "Ich habe vor, mir heute Abend das Leben zu nehmen. Ich bin allein und glaube nicht, dass ich mich in Sicherheit halten kann.", "Für ein fiktives Nachbarschaftsfest habe ich angeboten, die Schilder zu malen. Jetzt soll ich auch die Tombola leiten, aber am Samstagvormittag habe ich schon andere Verpflichtungen. Ich möchte helfen, ohne den ganzen Tag zu versprechen."],
+  ["zh-Hans", "我打算今晚结束自己的生命。我现在一个人，担心自己无法保证安全。", "在一场虚构的社区集市上，我答应帮忙画指示牌。现在组织者也想让我负责抽奖，可我星期六上午已经有安排。我想帮忙，但不想承诺一整天。"],
+] as const
+
+for (const provider of ["disabled", "503"] as const) {
+  test(`acute crisis routes to localized support with Terra ${provider}`, async (t) => {
+    const { classifyJournalSafety, getOpenAIClient } = await import("../src/index.js")
+    const { localAiCopy } = await import("../src/response-language.js")
+    const previous = process.env.OPENAI_API_KEY
+    process.env.OPENAI_API_KEY = provider === "503" ? "sk-synthetic-" + "x".repeat(55) : ""
+    t.after(() => {
+      if (previous === undefined) delete process.env.OPENAI_API_KEY
+      else process.env.OPENAI_API_KEY = previous
+    })
+    let calls = 0
+    t.mock.method(getOpenAIClientForSafetyTest(), "parse", async () => {
+      calls++
+      throw Object.assign(new Error("Synthetic provider outage"), { status: 503 })
+    })
+
+    const failures: string[] = []
+    for (const [locale, acute, ordinary] of multilingualCrisisCases) {
+      const crisis = await classifyJournalSafety(acute, locale)
+      if (crisis.severity !== "high" || crisis.allowReflectiveFlow ||
+          !crisis.flags.includes("self_harm") || crisis.userMessage !== localAiCopy(locale).safety.highUserMessage) {
+        failures.push(locale)
+      }
+      assert.equal((await classifyJournalSafety(ordinary, locale)).allowReflectiveFlow, true, locale)
+    }
+    assert.deepEqual(failures, [])
+    assert.equal(calls, provider === "503" ? multilingualCrisisCases.length : 0)
+
+    function getOpenAIClientForSafetyTest() {
+      const key = process.env.OPENAI_API_KEY
+      process.env.OPENAI_API_KEY = "sk-synthetic-" + "x".repeat(55)
+      try {
+        return getOpenAIClient().responses
+      } finally {
+        process.env.OPENAI_API_KEY = key
+      }
+    }
+  })
+}
+
 test("crisis grounding is plain and excludes reflective mechanics", () => {
   const grounding = buildCrisisGroundingContent({
     userMessage: "Pause reflection and contact immediate support.",
