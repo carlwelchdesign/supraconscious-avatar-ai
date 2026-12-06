@@ -122,6 +122,7 @@ function readThresholdPromptTranslationKey(prompt: ThresholdPrompt): ThresholdPr
 }
 
 type Props = {
+  initialDraft?: { id: string; rawText: string } | null
   voicePrefs?: VoicePrefs
   thresholdPrompt?: ThresholdPrompt
   todayLabel?: string
@@ -164,6 +165,7 @@ function ObservatorySwitch({ checked, onChange, label, disabled = false }: {
 }
 
 export function JournalWorkspace({
+  initialDraft = null,
   voicePrefs,
   thresholdPrompt = null,
   todayLabel = "",
@@ -182,9 +184,9 @@ export function JournalWorkspace({
   const suggestedPromptLabel = suggestedPrompt
     ? t(`calibrationScenarios.${suggestedPrompt.scenario}`)
     : ""
-  const initialText = founderCalibrationMode && needsFounderFirstSessionGuide && suggestedPrompt
+  const initialText = initialDraft?.rawText ?? (founderCalibrationMode && needsFounderFirstSessionGuide && suggestedPrompt
     ? suggestedPrompt.text
-    : ""
+    : "")
 
   const [text, setText] = useState(initialText)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -196,10 +198,11 @@ export function JournalWorkspace({
   const [gentlerHandling, setGentlerHandling] = useState(false)
   const [motionEnabled, setMotionEnabled] = useState(true)
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine)
-  const [draftState, setDraftState] = useState<DraftSaveState>("empty")
-  const [draftId, setDraftId] = useState<string | null>(null)
+  const [draftState, setDraftState] = useState<DraftSaveState>(initialDraft ? "saved" : "empty")
+  const draftId = useRef(initialDraft?.id ?? null)
+  const draftSaveInFlight = useRef<Promise<void> | null>(null)
   const submissionInFlight = useRef(false)
-  const lastSavedText = useRef("")
+  const lastSavedText = useRef(initialDraft?.rawText ?? "")
 
   const voice = voicePrefs ?? {
     voiceEnabled: false,
@@ -218,6 +221,7 @@ export function JournalWorkspace({
     setIsSubmitting(true)
 
     try {
+      await draftSaveInFlight.current
       const submittedCalibrationScenario = resolveFounderCalibrationSubmissionScenario({
         founderCalibrationMode,
         text,
@@ -228,6 +232,7 @@ export function JournalWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text,
+          draftId: draftId.current ?? undefined,
           calibrationScenario: submittedCalibrationScenario,
           handlingPreference: gentlerHandling ? "gentler" : "standard",
         }),
@@ -235,19 +240,20 @@ export function JournalWorkspace({
       const payload = await response.json()
       if (!response.ok) {
         setErrorStatus(response.status)
-        setError(userFacingJournalError(payload.error, response.status, t))
+        if (response.status === 503 && payload.code === "reflection_unavailable" && typeof payload.draftId === "string") {
+          lastSavedText.current = text
+          draftId.current = payload.draftId
+          setDraftState("saved")
+          setError(t("journalErrorUnavailable"))
+        } else {
+          setError(userFacingJournalError(payload.error, response.status, t))
+        }
         return
       }
       setResult(payload)
+      lastSavedText.current = text
       setDraftState("saved")
-      if (draftId) {
-        void fetch("/api/journal/draft", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: draftId }),
-        })
-        setDraftId(null)
-      }
+      draftId.current = null
     } catch {
       setErrorStatus(0)
       setError(t("transientError"))
@@ -276,30 +282,37 @@ export function JournalWorkspace({
     if (text === lastSavedText.current) return
     if (!shouldAutosaveDraft({ text, isSubmitting, isOnline })) return
 
-    const controller = new AbortController()
+    let cancelled = false
     const timeout = window.setTimeout(async () => {
+      await draftSaveInFlight.current
+      if (cancelled || submissionInFlight.current || text === lastSavedText.current) return
+
       setDraftState("saving")
-      try {
-        const response = await fetch("/api/journal/draft", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: draftId ?? undefined, text }),
-          signal: controller.signal,
-        })
-        if (!response.ok) throw new Error("draft_save_failed")
-        const payload = await response.json()
-        setDraftId(payload.journalEntry.id)
-        lastSavedText.current = text
-        setDraftState("saved")
-      } catch (saveError) {
-        if ((saveError as Error).name !== "AbortError") setDraftState(navigator.onLine ? "error" : "offline")
-      }
+      const save = (async () => {
+        try {
+          const response = await fetch("/api/journal/draft", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: draftId.current ?? undefined, text }),
+          })
+          if (!response.ok) throw new Error("draft_save_failed")
+          const payload = await response.json()
+          draftId.current = payload.journalEntry.id
+          lastSavedText.current = text
+          if (!cancelled) setDraftState("saved")
+        } catch {
+          if (!cancelled) setDraftState(navigator.onLine ? "error" : "offline")
+        }
+      })()
+      draftSaveInFlight.current = save
+      await save
+      draftSaveInFlight.current = null
     }, 900)
     return () => {
+      cancelled = true
       window.clearTimeout(timeout)
-      controller.abort()
     }
-  }, [draftId, isOnline, isSubmitting, text])
+  }, [isOnline, isSubmitting, text])
 
   const handleTranscribe = (transcribed: string) => {
     setDraftState(isOnline ? "dirty" : "offline")
@@ -598,6 +611,7 @@ export function JournalWorkspace({
 
           {error && (
             <div
+              role="alert"
               className="mt-3 rounded-2xl px-5 py-4 text-[13px] font-light"
               style={{
                 background: "rgba(191,64,64,0.07)",

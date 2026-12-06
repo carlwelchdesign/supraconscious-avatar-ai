@@ -1,6 +1,26 @@
 import { test } from "node:test"
 import assert from "node:assert"
 import { buildJournalAnalyzeResponse } from "../src/lib/journal-analyze-response"
+import { readJournalAnalyzeError } from "../src/lib/journal-analyze-error"
+import { ReflectionUnavailableError } from "@inner-avatar/ai/openai"
+
+test("journal analyze returns a retryable 503 and only the saved draft identifier", () => {
+  const error = new ReflectionUnavailableError("draft-1", { cause: new Error("private provider diagnostics") })
+  const response = readJournalAnalyzeError(error)
+  assert.equal(response.status, 503)
+  assert.deepEqual(response.body, {
+    code: "reflection_unavailable",
+    error: "The Guide is temporarily unavailable. Your draft is saved. Please try again in a moment.",
+    draftId: "draft-1",
+  })
+  assert.doesNotMatch(JSON.stringify(response), /private provider/)
+})
+
+test("unrelated failures do not claim that a draft was saved", () => {
+  const response = readJournalAnalyzeError(new Error("private database diagnostics"))
+  assert.notEqual(response.status, 503)
+  assert.equal("draftId" in response.body, false)
+})
 
 test("journal analyze response excludes raw journal text and internal record fields", () => {
   const response = buildJournalAnalyzeResponse({

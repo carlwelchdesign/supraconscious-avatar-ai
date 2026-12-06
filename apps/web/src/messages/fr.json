@@ -377,6 +377,7 @@
     "journalErrorSignIn": "Reconnecte-toi avant de commencer une réflexion.",
     "journalErrorRate": "Trop de tentatives en peu de temps. Fais une pause, puis réessaie.",
     "journalErrorServer": "Le guide ne peut pas terminer cette réflexion maintenant. Réessaie dans un moment.",
+    "journalErrorUnavailable": "Le guide est temporairement indisponible. Ton brouillon est enregistré. Réessaie dans un moment.",
     "saveErrorSignIn": "Reconnecte-toi avant d’enregistrer.",
     "saveErrorMissing": "Cette session de réflexion n’est plus disponible. Actualise la page et réessaie.",
     "saved": "Enregistré",

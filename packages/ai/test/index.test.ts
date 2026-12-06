@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import OpenAI from "openai"
+import { getOpenAIClient, isRetryableReflectionProviderError, ReflectionUnavailableError } from "@inner-avatar/ai/openai"
 import "./active-runtime-doctrine-guard.test.js"
 import "./curated-prompt-registry.test.js"
 import "./v2-reflection-persistence.test.js"
@@ -624,7 +626,63 @@ test("returning-user corrections remain fail-closed until consent and controls a
   assert.ok(enabled.selected.some((item) => item.dimension === "ego" && item.reasonCodes.includes("prior_user_preference")))
 })
 
-test("active reflection runtime fail-closes legacy orchestration and persona progression", async () => {
+test("reflection distinguishes temporary upstream failures from invalid requests", () => {
+  const headers = new Headers()
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIError(503, {}, "Service unavailable", headers)), true)
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIError(429, {}, "Rate limited", headers)), true)
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIConnectionTimeoutError()), true)
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIError(400, {}, "Invalid request", headers)), false)
+  assert.equal(isRetryableReflectionProviderError(new Error("Database unavailable")), false)
+})
+
+test("an ordinary reflection keeps the updated draft through repeated provider failures", async (t) => {
+  const originalKey = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = "sk-reflection-outage-test-" + "x".repeat(55)
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = originalKey
+  })
+  const unavailable = new OpenAI.APIError(503, {}, "Synthetic outage", new Headers())
+  const provider = t.mock.method(getOpenAIClient().responses, "parse", async () => { throw unavailable })
+  const save = t.mock.fn<(args: object) => Promise<{ count: number }>>(async () => ({ count: 1 }))
+  const create = t.mock.fn(async () => { throw new Error("Duplicate draft") })
+  const promote = t.mock.fn(async () => { throw new Error("Premature promotion") })
+  const analysis = t.mock.fn(async () => { throw new Error("Partial analysis") })
+  const originalPrisma = Reflect.get(globalThis, "prisma")
+  Reflect.set(globalThis, "prisma", {
+    journalEntry: { updateMany: save, create, update: promote },
+    entryAnalysis: { create: analysis },
+    pilotEvent: { create: async () => ({}) },
+  })
+  t.after(() => { Reflect.set(globalThis, "prisma", originalPrisma) })
+
+  const user = {
+    id: "owner-1",
+    avatarTone: "gentle",
+    intensityLevel: 2,
+    currentLevel: 1,
+    avatarStage: 1,
+    patternMemoryEnabled: false,
+  }
+  const text = "I took a walk after a meeting and felt more settled."
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await assert.rejects(
+      runActiveReflection(user, { text, draftId: "draft-1" }),
+      (error) => error instanceof ReflectionUnavailableError && error.draftId === "draft-1",
+    )
+  }
+  assert.equal(provider.mock.callCount(), 4)
+  assert.equal(save.mock.callCount(), 2)
+  assert.deepEqual(save.mock.calls[0]?.arguments[0], {
+    where: { id: "draft-1", userId: "owner-1", isDraft: true },
+    data: { rawText: text, inputMode: "text" },
+  })
+  assert.equal(create.mock.callCount(), 0)
+  assert.equal(promote.mock.callCount(), 0)
+  assert.equal(analysis.mock.callCount(), 0)
+})
+
+test("active reflection runtime preserves drafts and fail-closes legacy orchestration and persona progression", async () => {
   const calls: Array<{ user: Record<string, unknown>; input: Record<string, unknown> }> = []
   const expected = { journalEntry: { id: "entry-1" } }
   const result = await runActiveReflection(
@@ -636,7 +694,7 @@ test("active reflection runtime fail-closes legacy orchestration and persona pro
       avatarStage: 5,
       patternMemoryEnabled: true,
     },
-    { text: "I want to see this situation more clearly before I choose.", handlingPreference: "simpler" },
+    { text: "I want to see this situation more clearly before I choose.", draftId: "draft-1", handlingPreference: "simpler" },
     {
       runLegacyReflection: async (user, input) => {
         calls.push({ user, input })
@@ -654,6 +712,8 @@ test("active reflection runtime fail-closes legacy orchestration and persona pro
   assert.equal(calls[0]?.input.councilModeEnabled, false)
   assert.equal(calls[0]?.input.ragEnabled, false)
   assert.equal(calls[0]?.input.personaStageProgressionEnabled, false)
+  assert.equal(calls[0]?.input.preserveDraftUntilComplete, true)
+  assert.equal(calls[0]?.input.draftId, "draft-1")
   assert.equal(calls[0]?.input.handlingPreference, "simpler")
   assert.equal(result, expected)
 })

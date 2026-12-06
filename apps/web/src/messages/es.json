@@ -377,6 +377,7 @@
     "journalErrorSignIn": "Inicia sesión de nuevo antes de comenzar una reflexión.",
     "journalErrorRate": "Demasiados intentos de reflexión en poco tiempo. Pausa un momento e inténtalo de nuevo.",
     "journalErrorServer": "El guía no pudo completar esta reflexión ahora. Inténtalo de nuevo en un momento.",
+    "journalErrorUnavailable": "El guía no está disponible por el momento. Tu borrador se ha guardado. Inténtalo de nuevo en un momento.",
     "saveErrorSignIn": "Inicia sesión de nuevo antes de guardar.",
     "saveErrorMissing": "Esta sesión de reflexión ya no está disponible. Actualiza la página e inténtalo de nuevo.",
     "saved": "Guardado",

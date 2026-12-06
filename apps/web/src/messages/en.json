@@ -377,6 +377,7 @@
     "journalErrorSignIn": "Please sign in again before starting a reflection.",
     "journalErrorRate": "Too many reflection attempts in a short time. Pause for a moment, then try again.",
     "journalErrorServer": "The Guide couldn’t complete this reflection just now. Please try again in a moment.",
+    "journalErrorUnavailable": "The Guide is temporarily unavailable. Your draft is saved. Please try again in a moment.",
     "saveErrorSignIn": "Please sign in again before saving.",
     "saveErrorMissing": "This reflection session is no longer available. Refresh the page and try again.",
     "saved": "Saved",

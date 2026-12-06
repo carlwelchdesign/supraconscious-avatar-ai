@@ -9,7 +9,7 @@ export async function GET() {
   try {
     const user = await requireJournalAccessUser()
     const [entryCount, activePatternCount, recentSessions] = await Promise.all([
-      prisma.journalEntry.count({ where: { userId: user.id } }),
+      prisma.journalEntry.count({ where: { userId: user.id, isDraft: false } }),
       prisma.patternMemory.count({ where: { userId: user.id, active: true } }),
       listMobileSavedSessions(user.id, 6),
     ])

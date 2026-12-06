@@ -377,6 +377,7 @@
     "journalErrorSignIn": "Bitte melde dich erneut an, bevor du eine Reflexion startest.",
     "journalErrorRate": "Zu viele Reflexionsversuche in kurzer Zeit. Pausiere kurz und versuche es erneut.",
     "journalErrorServer": "Der Guide konnte diese Reflexion gerade nicht abschließen. Versuche es gleich erneut.",
+    "journalErrorUnavailable": "Der Guide ist vorübergehend nicht verfügbar. Dein Entwurf ist gespeichert. Versuche es gleich erneut.",
     "saveErrorSignIn": "Bitte melde dich erneut an, bevor du speicherst.",
     "saveErrorMissing": "Diese Ratssitzung ist nicht mehr verfügbar. Aktualisiere die Seite und versuche es erneut.",
     "saved": "Gespeichert",

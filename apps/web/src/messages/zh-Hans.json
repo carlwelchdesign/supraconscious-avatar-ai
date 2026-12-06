@@ -377,6 +377,7 @@
     "journalErrorSignIn": "开始反思前请重新登录。",
     "journalErrorRate": "短时间内反思次数过多。请暂停片刻后再试。",
     "journalErrorServer": "引导现在无法完成此反思。请稍后再试。",
+    "journalErrorUnavailable": "引导暂时不可用。草稿已保存，请稍后再试。",
     "saveErrorSignIn": "保存前请重新登录。",
     "saveErrorMissing": "此反思会话不再可用。请刷新页面后重试。",
     "saved": "已保存",

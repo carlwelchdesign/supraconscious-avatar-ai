@@ -20,7 +20,7 @@ export type ActiveReflectionUser = Omit<CouncilReflectionUser, "avatarStage"> & 
 
 export type ActiveReflectionInput = Omit<
   CouncilReflectionInput,
-  "councilModeEnabled" | "ragEnabled" | "personaStageProgressionEnabled"
+  "councilModeEnabled" | "ragEnabled" | "personaStageProgressionEnabled" | "preserveDraftUntilComplete"
 >
 
 type ActiveReflectionDependencies = {
@@ -46,6 +46,7 @@ export async function runActiveReflection(
       councilModeEnabled: false,
       ragEnabled: false,
       personaStageProgressionEnabled: false,
+      preserveDraftUntilComplete: true,
     },
   )
 }

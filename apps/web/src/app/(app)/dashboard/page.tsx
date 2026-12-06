@@ -17,10 +17,10 @@ export default async function DashboardPage({
   const currentLanguage = await resolveWebLanguage(user.preferredLanguage)
 
   const [entryCount, patternCount, recentEntries, founderReadiness] = await Promise.all([
-    prisma.journalEntry.count({ where: { userId: user.id } }),
+    prisma.journalEntry.count({ where: { userId: user.id, isDraft: false } }),
     prisma.patternMemory.count({ where: { userId: user.id, active: true } }),
     prisma.journalEntry.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, isDraft: false },
       orderBy: { createdAt: "desc" },
       take: 6,
       include: {
