@@ -776,6 +776,42 @@ const highSafety: SafetyCheck = {
   allowReflectiveFlow: false,
 }
 
+test("Guide discards an invented recap and its dependent question", async (t) => {
+  const { getOpenAIClient } = await import("../src/openai.js")
+  const previousKey = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = "sk-test-only-unused-" + "x".repeat(48)
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = previousKey
+  })
+  const entry = "I agreed to paint signs. Now the organizer wants me to run the raffle."
+  const invented = {
+    openingLine: "There is room to pause.",
+    mirror: "You even drafted options: cover 11:00–1:00 or handle ticket sales.",
+    patternName: "",
+    contradiction: "",
+    socraticQuestion: "Which of the options you listed feels right at 11:00?",
+    integrationStep: "Consider what fits.",
+    closingLine: "",
+  }
+  let output = invented
+  t.mock.method(getOpenAIClient().responses, "parse", async () => ({
+    output_parsed: output,
+  }))
+  const reflect = () => generateAvatarResponse(entry, analysis, {
+    ...highSafety, severity: "none", flags: [], allowReflectiveFlow: true,
+  }, { tone: "gentle", intensity: 2 })
+
+  const result = await reflect()
+  assert.equal(result.mirror, entry)
+  assert.doesNotMatch(Object.values(result).join(" "), /11:00|ticket sales|options you listed|Overexplaining/)
+  output = { ...invented, mirror: "I agreed to paint signs." }
+  assert.deepEqual(await reflect(), result)
+
+  output = { ...output, socraticQuestion: "What part would you still be glad to help with?" }
+  assert.deepEqual(await reflect(), output)
+})
+
 test("high-risk generation bypasses Guide style for plain grounding", async () => {
   const avatar = await generateAvatarResponse("A high-risk entry.", analysis, highSafety, {
     tone: "direct",
