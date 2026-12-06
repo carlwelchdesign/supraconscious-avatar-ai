@@ -3,6 +3,7 @@ import { buildMobileSavedSessionResponse } from "@/lib/mobile-api"
 import { getJournalAccessError, requireJournalAccessUser } from "@/lib/journal-access"
 import { readPrivateApiError } from "@/lib/private-api-error"
 import { privateJson } from "@/lib/private-json"
+import { readMobileCurrentReflection } from "@/lib/mobile-saved-session-queries"
 
 export async function GET(_request: Request, context: { params: Promise<{ sessionId: string }> }) {
   try {
@@ -116,11 +117,12 @@ export async function GET(_request: Request, context: { params: Promise<{ sessio
       },
     })
 
-    if (!session) {
+    const savedSession = session ?? await readMobileCurrentReflection(user.id, sessionId)
+    if (!savedSession) {
       return privateJson({ error: "Saved session not found." }, { status: 404 })
     }
 
-    return privateJson(buildMobileSavedSessionResponse(session))
+    return privateJson(buildMobileSavedSessionResponse(savedSession))
   } catch (error) {
     const accessError = getJournalAccessError(error)
     if (accessError) {

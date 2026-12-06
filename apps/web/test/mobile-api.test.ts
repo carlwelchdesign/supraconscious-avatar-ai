@@ -8,8 +8,30 @@ import {
   buildMobilePatternsResponse,
   buildMobileSavedSessionResponse,
   buildMobileSavedSessionsResponse,
+  mobileReflectionSessionRow,
   buildMobileSessionResponse,
 } from "../src/lib/mobile-api"
+
+test("mobile history can open a current reflection without a legacy council row", () => {
+  const createdAt = new Date("2026-09-05T12:00:00Z")
+  const row = mobileReflectionSessionRow({
+    id: "reflection-1",
+    status: "completed",
+    createdAt,
+    journalEntry: {
+      id: "entry-1", rawText: "Fictional journal entry", inputMode: "text", createdAt,
+      avatarResponse: { mirror: "A scripted test response" },
+    },
+    dimensions: [{ id: "dimension-1", dimension: "perception" }],
+    corrections: [{ id: "correction-1", correctionType: "correct", note: "A member correction" }],
+  })
+
+  assert.equal(buildMobileSavedSessionsResponse([row]).sessions[0]?.id, "reflection-1")
+  const detail = buildMobileSavedSessionResponse(row).session
+  assert.equal(detail.avatarResponse?.mirror, "A scripted test response")
+  assert.equal(detail.reflectionSession?.corrections[0]?.note, "A member correction")
+  assert.deepEqual(detail.messages, [])
+})
 
 test("mobile session response reports unauthenticated state", () => {
   const response = buildMobileSessionResponse({ user: null })

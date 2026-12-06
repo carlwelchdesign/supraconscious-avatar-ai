@@ -3,6 +3,7 @@ import { getJournalAccessError, requireJournalAccessUser } from "@/lib/journal-a
 import { buildMobileDashboardResponse } from "@/lib/mobile-api"
 import { readPrivateApiError } from "@/lib/private-api-error"
 import { privateJson } from "@/lib/private-json"
+import { listMobileSavedSessions } from "@/lib/mobile-saved-session-queries"
 
 export async function GET() {
   try {
@@ -10,33 +11,7 @@ export async function GET() {
     const [entryCount, activePatternCount, recentSessions] = await Promise.all([
       prisma.journalEntry.count({ where: { userId: user.id } }),
       prisma.patternMemory.count({ where: { userId: user.id, active: true } }),
-      prisma.councilSession.findMany({
-        where: { userId: user.id },
-        orderBy: { createdAt: "desc" },
-        take: 6,
-        select: {
-          id: true,
-          status: true,
-          sourceMode: true,
-          createdAt: true,
-          journalEntry: {
-            select: {
-              id: true,
-              rawText: true,
-              inputMode: true,
-              createdAt: true,
-            },
-          },
-          synthesis: {
-            select: {
-              integratorQuestion: true,
-              integrationStep: true,
-            },
-          },
-          feedback: { select: { id: true, feedbackType: true } },
-          embodimentGateResponses: { select: { id: true } },
-        },
-      }),
+      listMobileSavedSessions(user.id, 6),
     ])
 
     return privateJson(buildMobileDashboardResponse({

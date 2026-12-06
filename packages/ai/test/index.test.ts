@@ -2439,8 +2439,19 @@ test("founder calibration user check uses targeted DB lookup before fallback", a
       count: async () => 0,
     },
   }
-  assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), true)
-  assert.equal(await isFounderCalibrationUser("demo@inner-avatar.ai", emptyClient), false)
+  const previousAllowlist = process.env.FOUNDER_CALIBRATION_EMAILS
+  try {
+    delete process.env.FOUNDER_CALIBRATION_EMAILS
+    assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), true)
+    assert.equal(await isFounderCalibrationUser("demo@inner-avatar.ai", emptyClient), false)
+
+    process.env.FOUNDER_CALIBRATION_EMAILS = "founder@example.test"
+    assert.equal(await isFounderCalibrationUser("founder@example.test", emptyClient), true)
+    assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), false)
+  } finally {
+    if (previousAllowlist === undefined) delete process.env.FOUNDER_CALIBRATION_EMAILS
+    else process.env.FOUNDER_CALIBRATION_EMAILS = previousAllowlist
+  }
 })
 
 test("founder calibration scenarios have human-readable labels", () => {
