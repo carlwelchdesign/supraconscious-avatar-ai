@@ -25,6 +25,7 @@
     "setup:founder-calibration": "tsx scripts/setup-founder-calibration.ts",
     "activate:rag": "tsx scripts/activate-internal-rag.ts",
     "test": "tsx test/index.test.ts",
+    "test:safety-outage": "tsx --test test/safety-outage.test.ts",
     "test:launch": "tsx scripts/run-pilot-launch-readiness.ts",
     "report:pilot": "tsx scripts/run-pilot-iteration-report.ts",
     "report:pilot-learning": "tsx scripts/run-pilot-learning-report.ts",
