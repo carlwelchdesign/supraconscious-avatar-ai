@@ -47,7 +47,7 @@ type AnalysisResult = {
   journalEntry?: {
     id: string
   }
-  safety: { severity: string; flags: string[] }
+  safety: { severity: string; flags: string[]; allowReflectiveFlow?: boolean }
   analysis: { summary: string } | null
   avatarResponse: {
     openingLine: string | null
@@ -64,7 +64,7 @@ type AnalysisResult = {
     materials: string | null
     execution: string
     integration: string
-  }
+  } | null
   dimensionRationale: PublicDimensionRationale | null
   sourceProvenance?: {
     sourceMode: string
@@ -320,6 +320,11 @@ export function JournalWorkspace({
   const founderFirstSessionNeedsContext = founderCalibrationMode && needsFounderFirstSessionGuide && !result
   const founderOnlyHasPromptText = founderFirstSessionNeedsContext && CALIBRATION_PROMPT_TEXTS.has(trimmedText)
   const canSubmit = trimmedText.length >= 20 && !founderOnlyHasPromptText
+  const followUpPrompt = result
+    && result.safety.severity !== "high"
+    && result.safety.allowReflectiveFlow !== false
+    ? result.prompt
+    : null
   const wordCount = trimmedText ? trimmedText.split(/\s+/).length : 0
   const fieldState = resolveLivingFieldState({
     hasText: Boolean(trimmedText),
@@ -772,7 +777,7 @@ export function JournalWorkspace({
           )}
 
           {/* Generated prompt */}
-          {result && (
+          {followUpPrompt && (
             <div
               className="rounded-3xl border p-6"
               style={{
@@ -783,31 +788,25 @@ export function JournalWorkspace({
               <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--plum-soft)] mb-4">
                 {t("generatedPrompt")}
               </p>
-              {result ? (
-                <div className="space-y-3">
-                  <h3 className="font-display text-[20px] font-medium text-[var(--primary)] leading-snug">
-                    {result.prompt.title}
-                  </h3>
-                  <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
-                    {result.prompt.context}
-                  </p>
-                  {result.prompt.materials && (
-                    <p className="text-[13px] font-light text-[var(--plum-soft)]/70 leading-relaxed">
-                      {result.prompt.materials}
-                    </p>
-                  )}
-                  <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
-                    {result.prompt.execution}
-                  </p>
-                  <p className="text-[14px] font-medium text-[var(--primary)] leading-relaxed">
-                    {result.prompt.integration}
-                  </p>
-                </div>
-              ) : (
-                <p className="font-display italic text-[15px] font-light text-[var(--plum-soft)]/60 leading-relaxed">
-                  {t("generatedPromptEmpty")}
+              <div className="space-y-3">
+                <h3 className="font-display text-[20px] font-medium text-[var(--primary)] leading-snug">
+                  {followUpPrompt.title}
+                </h3>
+                <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
+                  {followUpPrompt.context}
                 </p>
-              )}
+                {followUpPrompt.materials && (
+                  <p className="text-[13px] font-light text-[var(--plum-soft)]/70 leading-relaxed">
+                    {followUpPrompt.materials}
+                  </p>
+                )}
+                <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
+                  {followUpPrompt.execution}
+                </p>
+                <p className="text-[14px] font-medium text-[var(--primary)] leading-relaxed">
+                  {followUpPrompt.integration}
+                </p>
+              </div>
             </div>
           )}
 

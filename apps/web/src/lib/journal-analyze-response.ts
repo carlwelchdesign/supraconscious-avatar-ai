@@ -87,12 +87,15 @@ type JournalAnalyzeResult = {
 }
 
 export function buildJournalAnalyzeResponse(result: JournalAnalyzeResult) {
+  const grounding = result.safety.severity === "high"
+    || result.safety.allowReflectiveFlow === false
+    || result.dimensionSelection?.safetyMode === "plain_grounding"
   return {
     journalEntry: result.journalEntry ? { id: result.journalEntry.id } : null,
     safety: {
       severity: result.safety.severity,
       flags: result.safety.flags ?? [],
-      allowReflectiveFlow: result.safety.allowReflectiveFlow ?? true,
+      allowReflectiveFlow: !grounding,
     },
     analysis: result.analysis ? { summary: result.analysis.summary ?? "" } : null,
     avatarResponse: {
@@ -104,7 +107,7 @@ export function buildJournalAnalyzeResponse(result: JournalAnalyzeResult) {
       integrationStep: result.avatarResponse.integrationStep ?? null,
       closingLine: result.avatarResponse.closingLine ?? null,
     },
-    prompt: {
+    prompt: grounding ? null : {
       title: result.prompt.title,
       context: result.prompt.context,
       materials: result.prompt.materials ?? null,

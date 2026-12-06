@@ -71,6 +71,28 @@ test("journal analyze response excludes raw journal text and internal record fie
   assert.equal(JSON.stringify(response).includes("evidence"), false)
   assert.equal("councilSession" in response, false)
   assert.equal("progression" in response, false)
+  assert.equal(response.prompt?.title, "Prompt")
+})
+
+test("journal analyze never returns the ordinary exercise when safety pauses reflection", () => {
+  for (const safety of [
+    { severity: "high", allowReflectiveFlow: true },
+    { severity: "medium", allowReflectiveFlow: false },
+  ]) {
+    const response = buildJournalAnalyzeResponse({
+      safety,
+      avatarResponse: { mirror: "Pause here and connect with immediate support." },
+      prompt: {
+        title: "The Weight You Can Set Down",
+        context: "Ordinary exercise",
+        execution: "Write",
+        integration: "Reflect",
+      },
+      progression: { levelChanged: false, stageChanged: false, newLevel: 1, newStage: 1, previousLevel: 1, previousStage: 1 },
+    })
+    assert.equal(response.prompt, null)
+    assert.equal(response.avatarResponse.mirror, "Pause here and connect with immediate support.")
+  }
 })
 
 test("journal analyze response includes the inspectable privacy-safe dimension rationale", () => {
