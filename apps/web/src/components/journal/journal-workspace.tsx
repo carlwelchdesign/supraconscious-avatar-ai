@@ -47,7 +47,7 @@ type AnalysisResult = {
   journalEntry?: {
     id: string
   }
-  safety: { severity: string; flags: string[] }
+  safety: { severity: string; flags: string[]; allowReflectiveFlow?: boolean }
   analysis: { summary: string } | null
   avatarResponse: {
     openingLine: string | null
@@ -64,7 +64,7 @@ type AnalysisResult = {
     materials: string | null
     execution: string
     integration: string
-  }
+  } | null
   dimensionRationale: PublicDimensionRationale | null
   sourceProvenance?: {
     sourceMode: string
@@ -122,6 +122,7 @@ function readThresholdPromptTranslationKey(prompt: ThresholdPrompt): ThresholdPr
 }
 
 type Props = {
+  initialDraft?: { id: string; rawText: string } | null
   voicePrefs?: VoicePrefs
   thresholdPrompt?: ThresholdPrompt
   todayLabel?: string
@@ -164,6 +165,7 @@ function ObservatorySwitch({ checked, onChange, label, disabled = false }: {
 }
 
 export function JournalWorkspace({
+  initialDraft = null,
   voicePrefs,
   thresholdPrompt = null,
   todayLabel = "",
@@ -182,9 +184,9 @@ export function JournalWorkspace({
   const suggestedPromptLabel = suggestedPrompt
     ? t(`calibrationScenarios.${suggestedPrompt.scenario}`)
     : ""
-  const initialText = founderCalibrationMode && needsFounderFirstSessionGuide && suggestedPrompt
+  const initialText = initialDraft?.rawText ?? (founderCalibrationMode && needsFounderFirstSessionGuide && suggestedPrompt
     ? suggestedPrompt.text
-    : ""
+    : "")
 
   const [text, setText] = useState(initialText)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -196,10 +198,11 @@ export function JournalWorkspace({
   const [gentlerHandling, setGentlerHandling] = useState(false)
   const [motionEnabled, setMotionEnabled] = useState(true)
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine)
-  const [draftState, setDraftState] = useState<DraftSaveState>("empty")
-  const [draftId, setDraftId] = useState<string | null>(null)
+  const [draftState, setDraftState] = useState<DraftSaveState>(initialDraft ? "saved" : "empty")
+  const draftId = useRef(initialDraft?.id ?? null)
+  const draftSaveInFlight = useRef<Promise<void> | null>(null)
   const submissionInFlight = useRef(false)
-  const lastSavedText = useRef("")
+  const lastSavedText = useRef(initialDraft?.rawText ?? "")
 
   const voice = voicePrefs ?? {
     voiceEnabled: false,
@@ -218,6 +221,7 @@ export function JournalWorkspace({
     setIsSubmitting(true)
 
     try {
+      await draftSaveInFlight.current
       const submittedCalibrationScenario = resolveFounderCalibrationSubmissionScenario({
         founderCalibrationMode,
         text,
@@ -228,6 +232,7 @@ export function JournalWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text,
+          draftId: draftId.current ?? undefined,
           calibrationScenario: submittedCalibrationScenario,
           handlingPreference: gentlerHandling ? "gentler" : "standard",
         }),
@@ -235,19 +240,20 @@ export function JournalWorkspace({
       const payload = await response.json()
       if (!response.ok) {
         setErrorStatus(response.status)
-        setError(userFacingJournalError(payload.error, response.status, t))
+        if (response.status === 503 && payload.code === "reflection_unavailable" && typeof payload.draftId === "string") {
+          lastSavedText.current = text
+          draftId.current = payload.draftId
+          setDraftState("saved")
+          setError(t("journalErrorUnavailable"))
+        } else {
+          setError(userFacingJournalError(payload.error, response.status, t))
+        }
         return
       }
       setResult(payload)
+      lastSavedText.current = text
       setDraftState("saved")
-      if (draftId) {
-        void fetch("/api/journal/draft", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: draftId }),
-        })
-        setDraftId(null)
-      }
+      draftId.current = null
     } catch {
       setErrorStatus(0)
       setError(t("transientError"))
@@ -276,30 +282,37 @@ export function JournalWorkspace({
     if (text === lastSavedText.current) return
     if (!shouldAutosaveDraft({ text, isSubmitting, isOnline })) return
 
-    const controller = new AbortController()
+    let cancelled = false
     const timeout = window.setTimeout(async () => {
+      await draftSaveInFlight.current
+      if (cancelled || submissionInFlight.current || text === lastSavedText.current) return
+
       setDraftState("saving")
-      try {
-        const response = await fetch("/api/journal/draft", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: draftId ?? undefined, text }),
-          signal: controller.signal,
-        })
-        if (!response.ok) throw new Error("draft_save_failed")
-        const payload = await response.json()
-        setDraftId(payload.journalEntry.id)
-        lastSavedText.current = text
-        setDraftState("saved")
-      } catch (saveError) {
-        if ((saveError as Error).name !== "AbortError") setDraftState(navigator.onLine ? "error" : "offline")
-      }
+      const save = (async () => {
+        try {
+          const response = await fetch("/api/journal/draft", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: draftId.current ?? undefined, text }),
+          })
+          if (!response.ok) throw new Error("draft_save_failed")
+          const payload = await response.json()
+          draftId.current = payload.journalEntry.id
+          lastSavedText.current = text
+          if (!cancelled) setDraftState("saved")
+        } catch {
+          if (!cancelled) setDraftState(navigator.onLine ? "error" : "offline")
+        }
+      })()
+      draftSaveInFlight.current = save
+      await save
+      draftSaveInFlight.current = null
     }, 900)
     return () => {
+      cancelled = true
       window.clearTimeout(timeout)
-      controller.abort()
     }
-  }, [draftId, isOnline, isSubmitting, text])
+  }, [isOnline, isSubmitting, text])
 
   const handleTranscribe = (transcribed: string) => {
     setDraftState(isOnline ? "dirty" : "offline")
@@ -320,6 +333,11 @@ export function JournalWorkspace({
   const founderFirstSessionNeedsContext = founderCalibrationMode && needsFounderFirstSessionGuide && !result
   const founderOnlyHasPromptText = founderFirstSessionNeedsContext && CALIBRATION_PROMPT_TEXTS.has(trimmedText)
   const canSubmit = trimmedText.length >= 20 && !founderOnlyHasPromptText
+  const followUpPrompt = result
+    && result.safety.severity !== "high"
+    && result.safety.allowReflectiveFlow !== false
+    ? result.prompt
+    : null
   const wordCount = trimmedText ? trimmedText.split(/\s+/).length : 0
   const fieldState = resolveLivingFieldState({
     hasText: Boolean(trimmedText),
@@ -593,6 +611,7 @@ export function JournalWorkspace({
 
           {error && (
             <div
+              role="alert"
               className="mt-3 rounded-2xl px-5 py-4 text-[13px] font-light"
               style={{
                 background: "rgba(191,64,64,0.07)",
@@ -628,7 +647,7 @@ export function JournalWorkspace({
                 <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--clay)]">
                   {t("guideResponse")}
                 </p>
-                <p className="text-[12px] font-light text-[var(--plum-soft)]">Supraconscious Guide · constant presence</p>
+                <p className="text-[12px] font-light text-[var(--plum-soft)]">{t("innerCouncil")}</p>
               </div>
             )}
 
@@ -772,7 +791,7 @@ export function JournalWorkspace({
           )}
 
           {/* Generated prompt */}
-          {result && (
+          {followUpPrompt && (
             <div
               className="rounded-3xl border p-6"
               style={{
@@ -783,31 +802,25 @@ export function JournalWorkspace({
               <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--plum-soft)] mb-4">
                 {t("generatedPrompt")}
               </p>
-              {result ? (
-                <div className="space-y-3">
-                  <h3 className="font-display text-[20px] font-medium text-[var(--primary)] leading-snug">
-                    {result.prompt.title}
-                  </h3>
-                  <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
-                    {result.prompt.context}
-                  </p>
-                  {result.prompt.materials && (
-                    <p className="text-[13px] font-light text-[var(--plum-soft)]/70 leading-relaxed">
-                      {result.prompt.materials}
-                    </p>
-                  )}
-                  <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
-                    {result.prompt.execution}
-                  </p>
-                  <p className="text-[14px] font-medium text-[var(--primary)] leading-relaxed">
-                    {result.prompt.integration}
-                  </p>
-                </div>
-              ) : (
-                <p className="font-display italic text-[15px] font-light text-[var(--plum-soft)]/60 leading-relaxed">
-                  {t("generatedPromptEmpty")}
+              <div className="space-y-3">
+                <h3 className="font-display text-[20px] font-medium text-[var(--primary)] leading-snug">
+                  {followUpPrompt.title}
+                </h3>
+                <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
+                  {followUpPrompt.context}
                 </p>
-              )}
+                {followUpPrompt.materials && (
+                  <p className="text-[13px] font-light text-[var(--plum-soft)]/70 leading-relaxed">
+                    {followUpPrompt.materials}
+                  </p>
+                )}
+                <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
+                  {followUpPrompt.execution}
+                </p>
+                <p className="text-[14px] font-medium text-[var(--primary)] leading-relaxed">
+                  {followUpPrompt.integration}
+                </p>
+              </div>
             </div>
           )}
 

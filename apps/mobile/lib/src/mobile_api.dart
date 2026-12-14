@@ -5,10 +5,12 @@ import 'dart:ui';
 import 'package:http/http.dart' as http;
 
 class MobileApiException implements Exception {
-  MobileApiException(this.message, this.statusCode);
+  MobileApiException(this.message, this.statusCode, {this.code, this.draftId});
 
   final String message;
   final int statusCode;
+  final String? code;
+  final String? draftId;
 
   @override
   String toString() => message;
@@ -196,6 +198,7 @@ class InnerCouncilApiClient {
 
   Future<JournalAnalyzeResult> analyzeJournal(
     String text, {
+    String? draftId,
     bool gentlerHandling = false,
   }) async {
     final json = await _send(
@@ -203,6 +206,7 @@ class InnerCouncilApiClient {
       '/api/journal/analyze',
       body: {
         'text': text,
+        'draftId': ?draftId,
         'inputMode': 'text',
         'handlingPreference': gentlerHandling ? 'gentler' : 'standard',
       },
@@ -222,10 +226,6 @@ class InnerCouncilApiClient {
       throw MobileApiException('Draft response was incomplete.', 500);
     }
     return journalEntry['id'] as String;
-  }
-
-  Future<void> deleteJournalDraft(String draftId) async {
-    await _send('DELETE', '/api/journal/draft', body: {'id': draftId});
   }
 
   Future<Map<String, dynamic>> submitFeedback({
@@ -341,9 +341,13 @@ class InnerCouncilApiClient {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final error = decoded['error'];
+      final code = decoded['code'];
+      final draftId = decoded['draftId'];
       throw MobileApiException(
         error is String ? error : _localizedRequestFailed(),
         response.statusCode,
+        code: code is String ? code : null,
+        draftId: draftId is String ? draftId : null,
       );
     }
 
@@ -1183,17 +1187,28 @@ class MobileGuideDimension {
 }
 
 class MobileJournalPrompt {
-  const MobileJournalPrompt({required this.todayLabel, required this.prompt});
+  const MobileJournalPrompt({
+    required this.todayLabel,
+    required this.prompt,
+    this.draft,
+  });
 
   final String todayLabel;
   final MobileThresholdPrompt? prompt;
+  final ({String id, String rawText})? draft;
 
   factory MobileJournalPrompt.fromJson(Map<String, dynamic> json) {
     final promptJson = json['prompt'];
+    final draft = json['draft'];
+    final draftId = draft is Map<String, dynamic> ? draft['id'] : null;
+    final draftText = draft is Map<String, dynamic> ? draft['rawText'] : null;
     return MobileJournalPrompt(
       todayLabel: json['todayLabel'] as String? ?? '',
       prompt: promptJson is Map<String, dynamic>
           ? MobileThresholdPrompt.fromJson(promptJson)
+          : null,
+      draft: draftId is String && draftText is String
+          ? (id: draftId, rawText: draftText)
           : null,
     );
   }

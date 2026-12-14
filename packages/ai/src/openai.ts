@@ -1,5 +1,16 @@
 import OpenAI from "openai"
 
+export class ReflectionUnavailableError extends Error {
+  constructor(readonly draftId: string, options?: ErrorOptions) {
+    super("Reflection provider temporarily unavailable", options)
+  }
+}
+
+export function isRetryableReflectionProviderError(error: unknown): boolean {
+  return error instanceof OpenAI.APIConnectionError
+    || (error instanceof OpenAI.APIError && (error.status === 429 || (error.status ?? 0) >= 500))
+}
+
 let openaiClient: OpenAI | null = null
 
 export function getOpenAIClient() {

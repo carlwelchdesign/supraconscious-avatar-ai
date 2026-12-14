@@ -32,6 +32,7 @@ import {
 } from "./langsmith-observability.js"
 import { emitPilotEvent, hashPilotInput } from "./pilot-events.js"
 import { prisma } from "@inner-avatar/db"
+import { isRetryableReflectionProviderError, ReflectionUnavailableError } from "./openai.js"
 
 export type CouncilReflectionUser = {
   id: string
@@ -45,6 +46,8 @@ export type CouncilReflectionUser = {
 
 export type CouncilReflectionInput = {
   text: string
+  draftId?: string
+  preserveDraftUntilComplete?: boolean
   inputMode?: "text" | "voice"
   councilModeEnabled: boolean
   ragEnabled: boolean
@@ -71,12 +74,44 @@ export async function runCouncilReflection(user: CouncilReflectionUser, input: C
     ragEnabled: input.ragEnabled,
     calibrationScenario: readFounderCalibrationScenario(input.calibrationScenario),
     responseLanguage: resolveReflectionLanguage(user, input),
-  }, async (langsmith) => runCouncilReflectionInternal(user, input, langsmith))
+  }, async (langsmith) => {
+    const inputMode = input.inputMode ?? "text"
+    const write = buildJournalEntryCreateArgs(user.id, input.text, inputMode)
+    const draftId = input.preserveDraftUntilComplete ? input.draftId : undefined
+    const updated = draftId && await prisma.journalEntry.updateMany({
+      where: { id: draftId, userId: user.id, isDraft: true },
+      data: { rawText: input.text, inputMode },
+    })
+    const entry = draftId && updated && updated.count === 1
+      ? { id: draftId }
+      : await prisma.journalEntry.create({
+          ...write,
+          data: { ...write.data, isDraft: input.preserveDraftUntilComplete ?? false },
+        })
+
+    try {
+      const result = await runCouncilReflectionInternal(user, input, langsmith, entry)
+      if (input.preserveDraftUntilComplete) {
+        await prisma.journalEntry.update({ where: { id: entry.id }, data: { isDraft: false } })
+      }
+      return result
+    } catch (error) {
+      if (input.preserveDraftUntilComplete && isRetryableReflectionProviderError(error)) {
+        throw new ReflectionUnavailableError(entry.id, { cause: error })
+      }
+      throw error
+    }
+  })
 
   return value
 }
 
-async function runCouncilReflectionInternal(user: CouncilReflectionUser, input: CouncilReflectionInput, langsmith: LangSmithTraceContext) {
+async function runCouncilReflectionInternal(
+  user: CouncilReflectionUser,
+  input: CouncilReflectionInput,
+  langsmith: LangSmithTraceContext,
+  journalEntry: { id: string },
+) {
   const responseLanguage = resolveReflectionLanguage(user, input)
   const calibrationScenario = readFounderCalibrationScenario(input.calibrationScenario)
   const featureFlags = {
@@ -84,7 +119,6 @@ async function runCouncilReflectionInternal(user: CouncilReflectionUser, input: 
     rag_enabled: input.ragEnabled,
   }
   const inputMode = input.inputMode ?? "text"
-  const journalEntry = await prisma.journalEntry.create(buildJournalEntryCreateArgs(user.id, input.text, inputMode))
   recordLangSmithEvent(langsmith, "journal_submitted", {
     requestId: input.requestId,
     userId: user.id,
@@ -273,10 +307,7 @@ async function runCouncilReflectionInternal(user: CouncilReflectionUser, input: 
     returningContextUsed: dimensionSelection.returningContext.used,
   })
 
-  const [storedAnalysis, avatar, prompt] = await Promise.all([
-    prisma.entryAnalysis.create({
-      data: buildAnalysisData(user.id, journalEntry.id, analysis),
-    }),
+  const [avatar, prompt] = await Promise.all([
     generateAvatarResponse(input.text, analysis, safety, {
       tone: user.avatarTone,
       intensity: user.intensityLevel,
@@ -285,7 +316,7 @@ async function runCouncilReflectionInternal(user: CouncilReflectionUser, input: 
     generateSymbolicPrompt(analysis, safety, responseLanguage),
   ])
 
-  const [avatarResponse, generatedPrompt] = await Promise.all([
+  const [avatarResponse, generatedPrompt, storedAnalysis] = await Promise.all([
     prisma.avatarResponse.create({
       data: {
         userId: user.id,
@@ -301,6 +332,9 @@ async function runCouncilReflectionInternal(user: CouncilReflectionUser, input: 
     }),
     prisma.generatedPrompt.create({
       data: buildPromptData(user.id, journalEntry.id, prompt),
+    }),
+    prisma.entryAnalysis.create({
+      data: buildAnalysisData(user.id, journalEntry.id, analysis),
     }),
     maybeUpdateMemory(user, journalEntry.id, analysis),
   ])

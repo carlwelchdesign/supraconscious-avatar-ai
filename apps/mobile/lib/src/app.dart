@@ -896,18 +896,32 @@ class _JournalTabState extends ConsumerState<JournalTab> {
   final _journal = TextEditingController();
   JournalAnalyzeResult? _result;
   String? _error;
+  bool _reflectionUnavailable = false;
   bool _submitting = false;
   bool _gentlerHandling = false;
   bool _livingField = true;
   bool _draftSaving = false;
+  bool _editorChanged = false;
   String? _draftId;
-  String? _draftStatus;
+  bool _draftSaved = false;
   Timer? _draftTimer;
+
+  AutoDisposeFutureProvider<MobileJournalPrompt> get _journalPrompt =>
+      journalPromptProvider(widget.session.user?.email);
 
   @override
   void initState() {
     super.initState();
     _gentlerHandling = (widget.session.user?.intensityLevel ?? 3) <= 2;
+    ref.listenManual(_journalPrompt, (_, next) {
+      final draft = next.asData?.value.draft;
+      if (draft == null || _editorChanged) return;
+      setState(() {
+        _journal.text = draft.rawText;
+        _draftId = draft.id;
+        _draftSaved = true;
+      });
+    }, fireImmediately: true);
   }
 
   @override
@@ -920,7 +934,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final prompt = ref.watch(journalPromptProvider);
+    final prompt = ref.watch(_journalPrompt);
     final wordCount = _wordCount(_journal.text);
     final needsMoreContext =
         _journal.text.trim().isNotEmpty && _journal.text.trim().length < 20;
@@ -949,6 +963,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
             const SizedBox(height: 16),
             TextField(
               controller: _journal,
+              readOnly: _submitting,
               onChanged: _handleJournalChanged,
               minLines: 8,
               maxLines: 14,
@@ -961,7 +976,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${l10n.wordCount(wordCount)} · ${_draftSaving ? l10n.draftSaving : (_draftStatus ?? l10n.privacyBody)}',
+              '${l10n.wordCount(wordCount)} · ${_draftSaving ? l10n.draftSaving : (_draftSaved ? l10n.draftSaved : l10n.privacyBody)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (needsMoreContext) ...[
@@ -973,9 +988,13 @@ class _JournalTabState extends ConsumerState<JournalTab> {
             ],
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _submitting ? null : _submitJournal,
+              onPressed: _submitting || _draftSaving ? null : _submitJournal,
               icon: const Icon(Icons.auto_awesome),
-              label: Text(_submitting ? l10n.reflecting : l10n.askCouncil),
+              label: Text(
+                _submitting
+                    ? l10n.reflecting
+                    : (_reflectionUnavailable ? l10n.retry : l10n.askCouncil),
+              ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -1039,8 +1058,10 @@ class _JournalTabState extends ConsumerState<JournalTab> {
 
   void _handleJournalChanged(String value) {
     setState(() {
-      _draftStatus = null;
+      _editorChanged = true;
+      _draftSaved = false;
       _error = null;
+      _reflectionUnavailable = false;
     });
     _draftTimer?.cancel();
     if (value.trim().isEmpty) return;
@@ -1049,7 +1070,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
 
   Future<void> _saveDraft() async {
     final text = _journal.text.trim();
-    if (text.isEmpty || _draftSaving) return;
+    if (text.isEmpty || _draftSaving || _submitting) return;
     setState(() => _draftSaving = true);
     try {
       final draftId = await ref
@@ -1059,7 +1080,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
       setState(() {
         _draftId = draftId;
         _draftSaving = false;
-        _draftStatus = AppLocalizations.of(context).draftSaved;
+        _draftSaved = true;
       });
     } catch (_) {
       if (!mounted) return;
@@ -1072,26 +1093,51 @@ class _JournalTabState extends ConsumerState<JournalTab> {
 
   Future<void> _submitJournal() async {
     final text = _journal.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _draftSaving || _submitting) return;
+    _draftTimer?.cancel();
     setState(() {
+      _editorChanged = true;
       _submitting = true;
       _error = null;
+      _reflectionUnavailable = false;
+      _result = null;
     });
     try {
       final result = await ref
           .read(apiClientProvider)
-          .analyzeJournal(text, gentlerHandling: _gentlerHandling);
-      final draftId = _draftId;
-      if (draftId != null) {
-        await ref.read(apiClientProvider).deleteJournalDraft(draftId);
-        _draftId = null;
-      }
+          .analyzeJournal(
+            text,
+            draftId: _draftId,
+            gentlerHandling: _gentlerHandling,
+          );
+      if (!mounted) return;
       ref.invalidate(dashboardProvider);
       ref.invalidate(savedSessionsProvider);
       ref.invalidate(patternsProvider);
-      setState(() => _result = result);
+      ref.invalidate(_journalPrompt);
+      setState(() {
+        _draftId = null;
+        _result = result;
+      });
+    } on MobileApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        final l10n = AppLocalizations.of(context);
+        if (error.statusCode == 503 &&
+            error.code == 'reflection_unavailable' &&
+            error.draftId != null) {
+          _draftId = error.draftId;
+          _draftSaved = true;
+          _reflectionUnavailable = true;
+          _error = error.message;
+        } else {
+          _error = l10n.saveError;
+        }
+      });
     } catch (_) {
-      setState(() => _error = AppLocalizations.of(context).saveError);
+      if (mounted) {
+        setState(() => _error = AppLocalizations.of(context).saveError);
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -2158,7 +2204,7 @@ class GuideTab extends ConsumerWidget {
           _InfoCard(
             title: data.name,
             body:
-                'The Guide remains constant while your capacity to perceive and choose develops.',
+                'The Guide’s voice stays consistent while you explore the seven dimensions.',
           ),
           const SizedBox(height: 12),
           Wrap(

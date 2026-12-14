@@ -1,12 +1,14 @@
 import { JournalAnalyzeRequestSchema, runActiveReflection } from "@inner-avatar/ai"
 import { buildJournalAnalyzeResponse } from "@/lib/journal-analyze-response"
 import { getJournalAccessError, requireJournalAccessUser } from "@/lib/journal-access"
-import { readPrivateApiError } from "@/lib/private-api-error"
+import { readJournalAnalyzeError } from "@/lib/journal-analyze-error"
 import { privateJson } from "@/lib/private-json"
 
 export async function POST(request: Request) {
+  let language: string | null | undefined
   try {
     const user = await requireJournalAccessUser()
+    language = user.preferredLanguage
     const body = JournalAnalyzeRequestSchema.parse(await request.json())
     const result = await runActiveReflection({
       id: user.id,
@@ -18,6 +20,7 @@ export async function POST(request: Request) {
       preferredLanguage: user.preferredLanguage,
     }, {
       text: body.text,
+      draftId: body.draftId,
       inputMode: body.inputMode,
       handlingPreference: body.handlingPreference,
       calibrationScenario: body.calibrationScenario,
@@ -30,7 +33,7 @@ export async function POST(request: Request) {
     if (accessError) {
       return privateJson({ error: accessError.error, code: accessError.code }, { status: accessError.status })
     }
-    const apiError = readPrivateApiError(error, { fallback: "Unable to analyze journal entry." })
-    return privateJson({ error: apiError.error }, { status: apiError.status })
+    const apiError = readJournalAnalyzeError(error, language)
+    return privateJson(apiError.body, { status: apiError.status })
   }
 }

@@ -1,7 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { ArrowDown, ArrowRight, BookOpenText, Brain, Compass, Eye, Footprints, Lightbulb, Shield } from "lucide-react"
+import { ArrowRight, BookOpenText, Brain, Compass, Eye, Footprints, Lightbulb, Shield } from "lucide-react"
 import { getCurrentUser } from "@inner-avatar/auth/session"
 import { getPricingPageContent, prisma, type PricingPageContent } from "@inner-avatar/db"
 import { LanguagePicker } from "@/components/landing/language-picker"
@@ -117,11 +117,11 @@ export default async function Home() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
-                href="#problem"
+                href="/reflection-demo"
                 className="inline-flex min-h-12 items-center gap-2 text-sm font-medium text-[var(--cream)]/72 transition hover:text-[var(--cream)] focus:outline-none focus:ring-2 focus:ring-[var(--clay-light)]"
               >
                 {landing.seeWhatChanges}
-                <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </div>

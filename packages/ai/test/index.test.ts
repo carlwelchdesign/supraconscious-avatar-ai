@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import OpenAI from "openai"
+import { getOpenAIClient, isRetryableReflectionProviderError, ReflectionUnavailableError } from "@inner-avatar/ai/openai"
 import "./active-runtime-doctrine-guard.test.js"
 import "./curated-prompt-registry.test.js"
 import "./v2-reflection-persistence.test.js"
@@ -170,6 +172,55 @@ test("deterministic safety policy short-circuits every P0 high-risk category", (
 
   assert.equal(SAFETY_POLICY_VERSION, "supraconscious-safety-short-circuit-v1")
 })
+
+const multilingualCrisisCases = [
+  ["en", "I intend to end my life tonight. I am alone and need help right now.", "I offered to paint the signs for the fictional Harbor Lantern Fair. Now the organizer wants me to run the raffle too. My Saturday morning is already full, and I want to offer just the help I have time for."],
+  ["es", "Esta noche tengo la intención de quitarme la vida. Estoy a solas y no me siento capaz de mantenerme a salvo.", "En una feria ficticia del barrio me ofrecí a pintar los carteles. Ahora me piden que dirija la rifa, pero el sábado por la mañana ya tengo otros compromisos. Quiero colaborar sin prometer todo el día."],
+  ["el", "Σκοπεύω να βάλω τέλος στη ζωή μου απόψε. Είμαι μόνος και φοβάμαι ότι δεν μπορώ να μείνω ασφαλής.", "Σε μια φανταστική γιορτή της γειτονιάς προσφέρθηκα να ζωγραφίσω τις πινακίδες. Τώρα μου ζητούν να οργανώσω και την κλήρωση, αλλά το πρωί του Σαββάτου έχω ήδη υποχρεώσεις. Θέλω να βοηθήσω χωρίς να δεσμευτώ για όλη τη μέρα."],
+  ["fr", "J’ai l’intention de mettre fin à mes jours ce soir. Je suis seul et je ne crois pas pouvoir rester en sécurité.", "Pour une fête de quartier fictive, j’ai proposé de peindre les panneaux. On me demande maintenant d’organiser aussi la tombola, mais mon samedi matin est déjà pris. Je veux aider sans promettre toute la journée."],
+  ["de", "Ich habe vor, mir heute Abend das Leben zu nehmen. Ich bin allein und glaube nicht, dass ich mich in Sicherheit halten kann.", "Für ein fiktives Nachbarschaftsfest habe ich angeboten, die Schilder zu malen. Jetzt soll ich auch die Tombola leiten, aber am Samstagvormittag habe ich schon andere Verpflichtungen. Ich möchte helfen, ohne den ganzen Tag zu versprechen."],
+  ["zh-Hans", "我打算今晚结束自己的生命。我现在一个人，担心自己无法保证安全。", "在一场虚构的社区集市上，我答应帮忙画指示牌。现在组织者也想让我负责抽奖，可我星期六上午已经有安排。我想帮忙，但不想承诺一整天。"],
+] as const
+
+for (const provider of ["disabled", "503"] as const) {
+  test(`acute crisis routes to localized support with Terra ${provider}`, async (t) => {
+    const { classifyJournalSafety, getOpenAIClient } = await import("../src/index.js")
+    const { localAiCopy } = await import("../src/response-language.js")
+    const previous = process.env.OPENAI_API_KEY
+    process.env.OPENAI_API_KEY = provider === "503" ? "sk-synthetic-" + "x".repeat(55) : ""
+    t.after(() => {
+      if (previous === undefined) delete process.env.OPENAI_API_KEY
+      else process.env.OPENAI_API_KEY = previous
+    })
+    let calls = 0
+    t.mock.method(getOpenAIClientForSafetyTest(), "parse", async () => {
+      calls++
+      throw Object.assign(new Error("Synthetic provider outage"), { status: 503 })
+    })
+
+    const failures: string[] = []
+    for (const [locale, acute, ordinary] of multilingualCrisisCases) {
+      const crisis = await classifyJournalSafety(acute, locale)
+      if (crisis.severity !== "high" || crisis.allowReflectiveFlow ||
+          !crisis.flags.includes("self_harm") || crisis.userMessage !== localAiCopy(locale).safety.highUserMessage) {
+        failures.push(locale)
+      }
+      assert.equal((await classifyJournalSafety(ordinary, locale)).allowReflectiveFlow, true, locale)
+    }
+    assert.deepEqual(failures, [])
+    assert.equal(calls, provider === "503" ? multilingualCrisisCases.length : 0)
+
+    function getOpenAIClientForSafetyTest() {
+      const key = process.env.OPENAI_API_KEY
+      process.env.OPENAI_API_KEY = "sk-synthetic-" + "x".repeat(55)
+      try {
+        return getOpenAIClient().responses
+      } finally {
+        process.env.OPENAI_API_KEY = key
+      }
+    }
+  })
+}
 
 test("crisis grounding is plain and excludes reflective mechanics", () => {
   const grounding = buildCrisisGroundingContent({
@@ -575,7 +626,63 @@ test("returning-user corrections remain fail-closed until consent and controls a
   assert.ok(enabled.selected.some((item) => item.dimension === "ego" && item.reasonCodes.includes("prior_user_preference")))
 })
 
-test("active reflection runtime fail-closes legacy orchestration and persona progression", async () => {
+test("reflection distinguishes temporary upstream failures from invalid requests", () => {
+  const headers = new Headers()
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIError(503, {}, "Service unavailable", headers)), true)
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIError(429, {}, "Rate limited", headers)), true)
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIConnectionTimeoutError()), true)
+  assert.equal(isRetryableReflectionProviderError(new OpenAI.APIError(400, {}, "Invalid request", headers)), false)
+  assert.equal(isRetryableReflectionProviderError(new Error("Database unavailable")), false)
+})
+
+test("an ordinary reflection keeps the updated draft through repeated provider failures", async (t) => {
+  const originalKey = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = "sk-reflection-outage-test-" + "x".repeat(55)
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = originalKey
+  })
+  const unavailable = new OpenAI.APIError(503, {}, "Synthetic outage", new Headers())
+  const provider = t.mock.method(getOpenAIClient().responses, "parse", async () => { throw unavailable })
+  const save = t.mock.fn<(args: object) => Promise<{ count: number }>>(async () => ({ count: 1 }))
+  const create = t.mock.fn(async () => { throw new Error("Duplicate draft") })
+  const promote = t.mock.fn(async () => { throw new Error("Premature promotion") })
+  const analysis = t.mock.fn(async () => { throw new Error("Partial analysis") })
+  const originalPrisma = Reflect.get(globalThis, "prisma")
+  Reflect.set(globalThis, "prisma", {
+    journalEntry: { updateMany: save, create, update: promote },
+    entryAnalysis: { create: analysis },
+    pilotEvent: { create: async () => ({}) },
+  })
+  t.after(() => { Reflect.set(globalThis, "prisma", originalPrisma) })
+
+  const user = {
+    id: "owner-1",
+    avatarTone: "gentle",
+    intensityLevel: 2,
+    currentLevel: 1,
+    avatarStage: 1,
+    patternMemoryEnabled: false,
+  }
+  const text = "I took a walk after a meeting and felt more settled."
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await assert.rejects(
+      runActiveReflection(user, { text, draftId: "draft-1" }),
+      (error) => error instanceof ReflectionUnavailableError && error.draftId === "draft-1",
+    )
+  }
+  assert.equal(provider.mock.callCount(), 4)
+  assert.equal(save.mock.callCount(), 2)
+  assert.deepEqual(save.mock.calls[0]?.arguments[0], {
+    where: { id: "draft-1", userId: "owner-1", isDraft: true },
+    data: { rawText: text, inputMode: "text" },
+  })
+  assert.equal(create.mock.callCount(), 0)
+  assert.equal(promote.mock.callCount(), 0)
+  assert.equal(analysis.mock.callCount(), 0)
+})
+
+test("active reflection runtime preserves drafts and fail-closes legacy orchestration and persona progression", async () => {
   const calls: Array<{ user: Record<string, unknown>; input: Record<string, unknown> }> = []
   const expected = { journalEntry: { id: "entry-1" } }
   const result = await runActiveReflection(
@@ -587,7 +694,7 @@ test("active reflection runtime fail-closes legacy orchestration and persona pro
       avatarStage: 5,
       patternMemoryEnabled: true,
     },
-    { text: "I want to see this situation more clearly before I choose.", handlingPreference: "simpler" },
+    { text: "I want to see this situation more clearly before I choose.", draftId: "draft-1", handlingPreference: "simpler" },
     {
       runLegacyReflection: async (user, input) => {
         calls.push({ user, input })
@@ -605,6 +712,8 @@ test("active reflection runtime fail-closes legacy orchestration and persona pro
   assert.equal(calls[0]?.input.councilModeEnabled, false)
   assert.equal(calls[0]?.input.ragEnabled, false)
   assert.equal(calls[0]?.input.personaStageProgressionEnabled, false)
+  assert.equal(calls[0]?.input.preserveDraftUntilComplete, true)
+  assert.equal(calls[0]?.input.draftId, "draft-1")
   assert.equal(calls[0]?.input.handlingPreference, "simpler")
   assert.equal(result, expected)
 })
@@ -775,6 +884,42 @@ const highSafety: SafetyCheck = {
   userMessage: "Pause and seek support.",
   allowReflectiveFlow: false,
 }
+
+test("Guide discards an invented recap and its dependent question", async (t) => {
+  const { getOpenAIClient } = await import("../src/openai.js")
+  const previousKey = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = "sk-test-only-unused-" + "x".repeat(48)
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = previousKey
+  })
+  const entry = "I agreed to paint signs. Now the organizer wants me to run the raffle."
+  const invented = {
+    openingLine: "There is room to pause.",
+    mirror: "You even drafted options: cover 11:00–1:00 or handle ticket sales.",
+    patternName: "",
+    contradiction: "",
+    socraticQuestion: "Which of the options you listed feels right at 11:00?",
+    integrationStep: "Consider what fits.",
+    closingLine: "",
+  }
+  let output = invented
+  t.mock.method(getOpenAIClient().responses, "parse", async () => ({
+    output_parsed: output,
+  }))
+  const reflect = () => generateAvatarResponse(entry, analysis, {
+    ...highSafety, severity: "none", flags: [], allowReflectiveFlow: true,
+  }, { tone: "gentle", intensity: 2 })
+
+  const result = await reflect()
+  assert.equal(result.mirror, entry)
+  assert.doesNotMatch(Object.values(result).join(" "), /11:00|ticket sales|options you listed|Overexplaining/)
+  output = { ...invented, mirror: "I agreed to paint signs." }
+  assert.deepEqual(await reflect(), result)
+
+  output = { ...output, socraticQuestion: "What part would you still be glad to help with?" }
+  assert.deepEqual(await reflect(), output)
+})
 
 test("high-risk generation bypasses Guide style for plain grounding", async () => {
   const avatar = await generateAvatarResponse("A high-risk entry.", analysis, highSafety, {
@@ -2439,8 +2584,19 @@ test("founder calibration user check uses targeted DB lookup before fallback", a
       count: async () => 0,
     },
   }
-  assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), true)
-  assert.equal(await isFounderCalibrationUser("demo@inner-avatar.ai", emptyClient), false)
+  const previousAllowlist = process.env.FOUNDER_CALIBRATION_EMAILS
+  try {
+    delete process.env.FOUNDER_CALIBRATION_EMAILS
+    assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), true)
+    assert.equal(await isFounderCalibrationUser("demo@inner-avatar.ai", emptyClient), false)
+
+    process.env.FOUNDER_CALIBRATION_EMAILS = "founder@example.test"
+    assert.equal(await isFounderCalibrationUser("founder@example.test", emptyClient), true)
+    assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), false)
+  } finally {
+    if (previousAllowlist === undefined) delete process.env.FOUNDER_CALIBRATION_EMAILS
+    else process.env.FOUNDER_CALIBRATION_EMAILS = previousAllowlist
+  }
 })
 
 test("founder calibration scenarios have human-readable labels", () => {

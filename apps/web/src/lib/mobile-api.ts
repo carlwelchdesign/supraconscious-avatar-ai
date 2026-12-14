@@ -101,7 +101,7 @@ export function buildMobileConsentState(records: ConsentRecord[]) {
   }
 }
 
-export function buildMobileSavedSessionResponse(session: {
+type MobileSavedSessionDetailInput = {
   id: string
   status: string
   sourceMode: string
@@ -174,7 +174,33 @@ export function buildMobileSavedSessionResponse(session: {
       }
     } | null
   }>
-}) {
+}
+
+export function mobileReflectionSessionRow(input: {
+  id: string
+  status: string
+  createdAt: Date
+  journalEntry: Omit<MobileSavedSessionDetailInput["journalEntry"], "reflectionSession">
+  dimensions?: NonNullable<MobileSavedSessionDetailInput["journalEntry"]["reflectionSession"]>["dimensions"]
+  corrections?: NonNullable<MobileSavedSessionDetailInput["journalEntry"]["reflectionSession"]>["corrections"]
+}): MobileSavedSessionDetailInput & { createdAt: Date } {
+  return {
+    id: input.id,
+    status: input.status,
+    createdAt: input.createdAt,
+    sourceMode: "none",
+    journalEntry: {
+      ...input.journalEntry,
+      reflectionSession: { id: input.id, dimensions: input.dimensions ?? [], corrections: input.corrections ?? [] },
+    },
+    messages: [],
+    synthesis: null,
+    feedback: [],
+    embodimentGateResponses: [],
+  }
+}
+
+export function buildMobileSavedSessionResponse(session: MobileSavedSessionDetailInput) {
   const selectedSources = (session.generationTraces ?? [])
     .filter((trace) => trace.validationStatus === "selected")
     .map((trace) => buildMobileSourceSummary(trace))

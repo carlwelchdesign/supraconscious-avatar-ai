@@ -66,7 +66,7 @@ void main() {
 
     expect(find.text('Supraconscious'), findsWidgets);
     expect(find.text('Bring what’s been on your mind.'), findsOneWidget);
-    expect(find.text('Start Your First Reflection'), findsOneWidget);
+    expect(find.text('Begin your first reflection'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('API: http://localhost:3000'), findsOneWidget);
   });
@@ -93,7 +93,9 @@ void main() {
     await tester.pumpWidget(_testApp(_FakeApiClient(_unauthenticated())));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Start Your First Reflection').first);
+    final createAccountButton = find.text('Begin your first reflection').first;
+    await tester.ensureVisible(createAccountButton);
+    await tester.tap(createAccountButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Name'), findsOneWidget);
@@ -207,10 +209,13 @@ void main() {
     await tester.tap(find.byIcon(Icons.edit_note_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.text('What is present today?'), findsOneWidget);
+    expect(
+      find.text('What would you like to make room for today?'),
+      findsOneWidget,
+    );
     expect(
       find.text(
-        'Write what feels present. The Guide may offer patterns, tensions, and one grounded next step for you to consider.',
+        'Write whatever feels present. The Guide may reflect patterns, tensions, and one possible next step.',
       ),
       findsOneWidget,
     );
@@ -246,13 +251,44 @@ void main() {
     await tester.tap(find.text('Journal'));
     await tester.pumpAndSettle();
 
-    expect(find.text('What is present today?'), findsOneWidget);
+    expect(
+      find.text('What would you like to make room for today?'),
+      findsOneWidget,
+    );
     expect(
       find.text(
         'No Mirror prompt is published for today. Write what is present without forcing a structure.',
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('journal outage preserves a restored draft and retries it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = _ReflectionOutageClient();
+    await tester.pumpWidget(_testApp(client));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Journal'));
+    await tester.pumpAndSettle();
+    final editor = find.byType(TextField).last;
+    expect(tester.widget<TextField>(editor).controller?.text, client.draftText);
+
+    for (final label in ['Enter the Mirror', 'Retry']) {
+      final submit = find.text(label);
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text(client.retryMessage), findsOneWidget);
+      expect(
+        tester.widget<TextField>(editor).controller?.text,
+        client.draftText,
+      );
+    }
+    expect(client.submittedDrafts, ['saved-draft', 'saved-draft']);
   });
 
   testWidgets('journal prompt card localizes known Mirror prompt', (
@@ -616,6 +652,40 @@ class _FakeApiClient extends InnerCouncilApiClient {
   Future<MobileSession> updateLanguagePreference({
     required String preferredLanguage,
   }) async => _session;
+}
+
+class _ReflectionOutageClient extends _FakeApiClient {
+  _ReflectionOutageClient()
+    : super(
+        _ready(),
+        prompt: const MobileJournalPrompt(
+          todayLabel: '',
+          prompt: null,
+          draft: (id: 'saved-draft', rawText: _draftText),
+        ),
+      );
+
+  static const _draftText =
+      'I took a walk after a long meeting to clear my head.';
+  String get draftText => _draftText;
+  final retryMessage =
+      'The Guide is temporarily unavailable. Your draft is saved. Please try again in a moment.';
+  final submittedDrafts = <String?>[];
+
+  @override
+  Future<JournalAnalyzeResult> analyzeJournal(
+    String text, {
+    String? draftId,
+    bool gentlerHandling = false,
+  }) async {
+    submittedDrafts.add(draftId);
+    throw MobileApiException(
+      retryMessage,
+      503,
+      code: 'reflection_unavailable',
+      draftId: 'saved-draft',
+    );
+  }
 }
 
 extension on MobileSession {

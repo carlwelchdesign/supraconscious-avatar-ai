@@ -3,6 +3,7 @@ import { runFounderCalibrationJournalReadiness } from "@inner-avatar/ai"
 import { JournalWorkspace } from "@/components/journal/journal-workspace"
 import { getAppCalendarDate } from "@/lib/date-format"
 import { requireJournalAccessPageUser } from "@/lib/journal-access"
+import { findLatestJournalDraft } from "@/lib/latest-journal-draft"
 import { resolveWebLanguage, SUPPORTED_LANGUAGE_DETAILS } from "@/lib/language"
 
 export default async function JournalPage() {
@@ -21,7 +22,7 @@ export default async function JournalPage() {
     frameOfThought: true,
     socraticQuestion: true,
   } as const
-  const [monthPrompts, founderReadiness] = await Promise.all([
+  const [monthPrompts, founderReadiness, draft] = await Promise.all([
     prisma.curriculumDay.findMany({
       where: {
         publishState: "approved_curriculum",
@@ -34,6 +35,7 @@ export default async function JournalPage() {
       userId: user.id,
       email: user.email,
     }),
+    findLatestJournalDraft(user.id),
   ])
   const todaysPrompt = monthPrompts.find((prompt) => prompt.day === day) ?? null
   const fallbackPrompt = todaysPrompt ? null : (monthPrompts[0] ?? null)
@@ -41,6 +43,7 @@ export default async function JournalPage() {
 
   return (
     <JournalWorkspace
+      initialDraft={draft}
       thresholdPrompt={thresholdPrompt}
       todayLabel={todayLabel}
       founderCalibrationMode={founderReadiness.founderCalibrationMode}
