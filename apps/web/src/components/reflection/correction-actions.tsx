@@ -5,9 +5,10 @@ import { Check, Loader2, RotateCcw, X } from "lucide-react"
 import type { PublicDimension } from "@/lib/dimension-rationale"
 
 type Correction = { id: string; correctionType: string; dimension: string | null; note?: string | null }
-type State = "idle" | "saving" | "saved" | "restoring" | "error"
+type State = "idle" | "saving" | "saved" | "restoring" | "restored" | "error"
 
-export function CorrectionActions({ reflectionSessionId, dimension, initialCorrections, labels }: {
+export function CorrectionActions({ reflectionSessionId, dimension, initialCorrections, labels, restoreOnly = false }: {
+  restoreOnly?: boolean
   reflectionSessionId: string
   dimension?: PublicDimension
   initialCorrections: Correction[]
@@ -20,7 +21,7 @@ export function CorrectionActions({ reflectionSessionId, dimension, initialCorre
   const active = corrections.at(-1) ?? null
 
   async function save(correctionType: "prefer" | "suppress" | "stop" | "correct", note?: string) {
-    if (state === "saving" || state === "restoring") return
+    if (restoreOnly || state === "saving" || state === "restoring") return
     setState("saving")
     try {
       const response = await fetch("/api/reflections/corrections", {
@@ -50,7 +51,7 @@ export function CorrectionActions({ reflectionSessionId, dimension, initialCorre
       })
       if (!response.ok) throw new Error("restore_failed")
       setCorrections((current) => current.filter((correction) => correction.id !== active.id))
-      setState("idle")
+      setState("restored")
     } catch {
       setState("error")
     }
@@ -70,7 +71,7 @@ export function CorrectionActions({ reflectionSessionId, dimension, initialCorre
             {state === "restoring" ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <RotateCcw aria-hidden="true" className="h-4 w-4" />}
             {labels.restore}
           </button>
-        ) : dimension ? (
+        ) : restoreOnly ? null : dimension ? (
           <>
             <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-[var(--action-primary)] px-4 py-2 text-xs font-medium text-[var(--text-primary)]">
               {labels.correct}
@@ -109,7 +110,7 @@ export function CorrectionActions({ reflectionSessionId, dimension, initialCorre
         </div>
       ) : null}
       <p className="mt-2 min-h-5 text-xs text-[var(--text-secondary)]" role="status" aria-live="polite">
-        {state === "saving" ? labels.saved.replace(".", "…") : state === "saved" ? labels.saved : state === "error" ? labels.error : !active && initialCorrections.length > 0 ? labels.restored : ""}
+        {state === "saved" ? labels.saved : state === "error" ? labels.error : state === "restored" ? labels.restored : ""}
       </p>
     </div>
   )

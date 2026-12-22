@@ -23,6 +23,7 @@ class InnerCouncilApiClient {
   final String baseUrl;
   final http.Client _httpClient;
   final Map<String, String> _cookies = {};
+  int _sessionEpoch = 0;
 
   Future<MobileSession> getSession() async {
     final json = await _send('GET', '/api/mobile/session');
@@ -34,6 +35,8 @@ class InnerCouncilApiClient {
     required String password,
     String? preferredLanguage,
   }) async {
+    _sessionEpoch++;
+    _cookies.clear();
     final json = await _send(
       'POST',
       '/api/mobile/auth/login',
@@ -52,6 +55,8 @@ class InnerCouncilApiClient {
     required String password,
     String? preferredLanguage,
   }) async {
+    _sessionEpoch++;
+    _cookies.clear();
     final json = await _send(
       'POST',
       '/api/mobile/auth/register',
@@ -70,6 +75,8 @@ class InnerCouncilApiClient {
     required String idToken,
     String? preferredLanguage,
   }) async {
+    _sessionEpoch++;
+    _cookies.clear();
     final json = await _send(
       'POST',
       '/api/mobile/auth/oauth',
@@ -100,12 +107,18 @@ class InnerCouncilApiClient {
   }
 
   Future<MobileSession> acceptConsent({
+    required String consentVersion,
+    required List<String> requiredConsents,
     required bool patternMemoryGranted,
   }) async {
     final json = await _send(
       'POST',
       '/api/mobile/onboarding/consent',
-      body: {'patternMemoryGranted': patternMemoryGranted},
+      body: {
+        'consentVersion': consentVersion,
+        'requiredConsents': requiredConsents,
+        'patternMemoryGranted': patternMemoryGranted,
+      },
     );
     return MobileSession.fromJson(json);
   }
@@ -192,8 +205,12 @@ class InnerCouncilApiClient {
   }
 
   Future<void> logout() async {
-    await _send('POST', '/api/mobile/auth/logout');
-    _cookies.clear();
+    final epoch = ++_sessionEpoch;
+    try {
+      await _send('POST', '/api/mobile/auth/logout');
+    } finally {
+      if (epoch == _sessionEpoch) _cookies.clear();
+    }
   }
 
   Future<JournalAnalyzeResult> analyzeJournal(
@@ -228,6 +245,21 @@ class InnerCouncilApiClient {
     return journalEntry['id'] as String;
   }
 
+  Future<void> discardJournalDraft(String id) async {
+    await _send('DELETE', '/api/journal/draft', body: {'id': id});
+  }
+
+  Future<void> removeEmbodiment({
+    required String councilSessionId,
+    required String responseId,
+  }) async {
+    await _send(
+      'DELETE',
+      '/api/council/embodiment',
+      body: {'councilSessionId': councilSessionId, 'responseId': responseId},
+    );
+  }
+
   Future<Map<String, dynamic>> submitFeedback({
     required String councilSessionId,
     required String feedbackType,
@@ -247,11 +279,16 @@ class InnerCouncilApiClient {
   Future<Map<String, dynamic>> saveEmbodiment({
     required String councilSessionId,
     required String text,
+    String? responseId,
   }) {
     return _send(
       'POST',
       '/api/council/embodiment',
-      body: {'councilSessionId': councilSessionId, 'text': text},
+      body: {
+        'councilSessionId': councilSessionId,
+        'text': text,
+        'responseId': ?responseId,
+      },
     );
   }
 
@@ -286,6 +323,7 @@ class InnerCouncilApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
+    final requestEpoch = _sessionEpoch;
     final uri = Uri.parse(baseUrl).resolve(path);
     final request = http.Request(method, uri)
       ..headers['Accept'] = 'application/json';
@@ -308,6 +346,9 @@ class InnerCouncilApiClient {
           .send(request)
           .timeout(const Duration(seconds: 30));
       response = await http.Response.fromStream(streamed);
+      if (requestEpoch != _sessionEpoch) {
+        throw MobileApiException(_localizedRequestFailed(), 401);
+      }
       _storeCookies(response.headers['set-cookie']);
     } on TimeoutException {
       throw MobileApiException(
@@ -613,6 +654,9 @@ class MobileConsentItem {
 
 class JournalAnalyzeResult {
   const JournalAnalyzeResult({
+    required this.requiresGrounding,
+    required this.gentle,
+    required this.reflectionSessionId,
     required this.summary,
     required this.integrationStep,
     required this.integratorQuestion,
@@ -624,6 +668,9 @@ class JournalAnalyzeResult {
     required this.closingLine,
   });
 
+  final bool requiresGrounding;
+  final bool gentle;
+  final String? reflectionSessionId;
   final String summary;
   final String integrationStep;
   final String integratorQuestion;
@@ -635,13 +682,30 @@ class JournalAnalyzeResult {
   final String closingLine;
 
   factory JournalAnalyzeResult.fromJson(Map<String, dynamic> json) {
+    final safety = json['safety'];
+    final grounding =
+        safety is Map<String, dynamic> &&
+        (safety['severity'] == 'high' ||
+            safety['allowReflectiveFlow'] == false);
+    final rationale = json['dimensionRationale'];
+    final id = rationale is Map<String, dynamic>
+        ? rationale['reflectionSessionId']
+        : null;
+    final gentle =
+        rationale is Map<String, dynamic> &&
+        rationale['mode'] == 'gentle_reflection';
     final analysis = json['analysis'];
     final response = json['avatarResponse'];
     final session = json['councilSession'];
-    final synthesis = session is Map<String, dynamic>
+    final synthesis = !grounding && !gentle && session is Map<String, dynamic>
         ? session['synthesis']
         : null;
     return JournalAnalyzeResult(
+      requiresGrounding: grounding,
+      gentle: gentle,
+      reflectionSessionId: !grounding && id is String && id.trim().isNotEmpty
+          ? id.trim()
+          : null,
       summary: analysis is Map<String, dynamic>
           ? analysis['summary'] as String? ?? ''
           : '',
@@ -796,6 +860,8 @@ class MobileSessionSynthesis {
 class MobileSavedSessionDetail {
   const MobileSavedSessionDetail({
     required this.id,
+    required this.requiresGrounding,
+    required this.canReflect,
     required this.sourceMode,
     required this.journalText,
     required this.avatarResponse,
@@ -810,6 +876,8 @@ class MobileSavedSessionDetail {
   final String id;
   final String sourceMode;
   final String journalText;
+  final bool requiresGrounding;
+  final bool canReflect;
   final MobileAvatarResponse? avatarResponse;
   final MobileReflectionSession? reflectionSession;
   final List<MobileCouncilMessage> messages;
@@ -823,7 +891,16 @@ class MobileSavedSessionDetail {
     final messages = json['messages'];
     final feedback = json['feedback'];
     final embodiment = json['embodimentGateResponses'];
+    final reflection = json['reflectionSession'];
+    final grounding =
+        json['status'] == 'grounded' ||
+        json['allowReflectiveFlow'] == false ||
+        (reflection is Map<String, dynamic> &&
+            (reflection['responseMode'] == 'grounding' ||
+                reflection['status'] == 'grounded'));
     return MobileSavedSessionDetail(
+      requiresGrounding: grounding,
+      canReflect: !grounding && json['status'] == 'completed',
       id: json['id'] as String? ?? '',
       sourceMode: json['sourceMode'] as String? ?? 'none',
       journalText: journalEntry is Map<String, dynamic>

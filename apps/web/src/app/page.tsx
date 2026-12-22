@@ -5,6 +5,7 @@ import { ArrowRight, BookOpenText, Brain, Compass, Eye, Footprints, Lightbulb, S
 import { getCurrentUser } from "@inner-avatar/auth/session"
 import { getPricingPageContent, prisma, type PricingPageContent } from "@inner-avatar/db"
 import { LanguagePicker } from "@/components/landing/language-picker"
+import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
 import { resolveWebLanguage, supportedLanguageOptions } from "@/lib/language"
 import { getWebMessages } from "@/lib/web-messages"
 import { LivingField } from "@/components/ambient/living-field"
@@ -346,11 +347,7 @@ export default async function Home() {
       <footer className="border-t border-[var(--cream)]/10 bg-[var(--primary)] px-5 py-10 text-[var(--cream)] md:px-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 md:flex-row">
           <span className="font-display text-lg font-light tracking-wide text-[var(--cream)]/55">{landing.footerBrand}</span>
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-[13px] font-light text-[var(--cream)]/38">
-            <span>{landing.footerPrivate}</span>
-            <span>{landing.footerSafety}</span>
-            <span>{landing.footerGrounded}</span>
-          </div>
+          <PublicPolicyLinks labels={common.policyLinks} className="text-[var(--cream)]/85" />
           <span className="text-xs text-[var(--cream)]/25">© {new Date().getFullYear()} Supraconscious</span>
         </div>
       </footer>

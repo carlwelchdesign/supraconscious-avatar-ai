@@ -5,6 +5,7 @@ export const REQUIRED_QUERY_INDEXES = new Map([
   ["JournalEntry", [["userId", "createdAt"]]],
   ["PatternMemory", [["userId", "active"]]],
   ["CouncilSession", [["userId", "createdAt"]]],
+  ["ReflectionSessionFeedback", [["reflectionSessionId", "createdAt"]]],
   ["ConsentEvent", [["userId", "consentType", "createdAt"]]],
   ["CurriculumDay", [["month", "publishState", "day"]]],
   ["GenerationTrace", [["councilSessionId", "traceType", "createdAt"]]],

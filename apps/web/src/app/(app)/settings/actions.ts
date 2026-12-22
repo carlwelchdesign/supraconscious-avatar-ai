@@ -9,7 +9,7 @@ import { PILOT_CONSENT_VERSION } from "@inner-avatar/auth/consent"
 import { destroySession, getCurrentSession, hashPassword, requireAppUser, verifyPassword } from "@inner-avatar/auth/session"
 import { archiveStripeCustomerForAccountDeletion } from "@inner-avatar/billing"
 import { prisma } from "@inner-avatar/db"
-import { buildAccountDeletionAuditMetadata } from "@/lib/account-deletion-audit"
+import { deleteAccountRecords } from "@/lib/account-deletion"
 import { resolveSupportedLanguage, writeLanguageCookie } from "@/lib/language"
 import { buildAllSessionsRevocationAuditMetadata, buildSessionRevocationAuditMetadata } from "@/lib/session-audit"
 
@@ -286,24 +286,11 @@ export async function deleteAccountAction(formData: FormData) {
     properties: { selfService: true },
   })
 
-  await prisma.$transaction([
-    prisma.auditLog.create({
-      data: {
-        actorId: user.id,
-        action: "account.delete_self",
-        targetType: "User",
-        targetId: user.id,
-        reason: "User deleted account from settings.",
-        metadata: buildAccountDeletionAuditMetadata({
-          email: currentUser.email,
-          stripeCleanup,
-        }),
-      },
-    }),
-    prisma.user.delete({
-      where: { id: user.id },
-    }),
-  ])
+  await prisma.$transaction((tx) => deleteAccountRecords(tx, {
+    userId: currentUser.id,
+    email: currentUser.email,
+    stripeCleanup,
+  }))
 
   await destroySession("web")
   await destroySession("admin")

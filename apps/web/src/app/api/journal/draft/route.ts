@@ -16,19 +16,18 @@ export async function PUT(request: Request) {
   try {
     const user = await requireJournalAccessUser()
     const body = SaveDraftSchema.parse(await request.json())
-    const existing = body.id
-      ? await prisma.journalEntry.findFirst({ where: { id: body.id, userId: user.id, isDraft: true }, select: { id: true } })
-      : null
-    const journalEntry = existing
-      ? await prisma.journalEntry.update({
-          where: { id: existing.id },
+    // A late autosave must never overwrite a completed entry or recreate a discarded draft.
+    const journalEntry = body.id
+      ? (await prisma.journalEntry.updateManyAndReturn({
+          where: { id: body.id, userId: user.id, isDraft: true },
           data: { rawText: body.text },
           select: CREATED_JOURNAL_ENTRY_SELECT,
-        })
+        }))[0]
       : await prisma.journalEntry.create({
           data: { userId: user.id, rawText: body.text, inputMode: "text", isDraft: true },
           select: CREATED_JOURNAL_ENTRY_SELECT,
         })
+    if (!journalEntry) return privateJson({ code: "draft_unavailable" }, { status: 409 })
     return privateJson(buildCreatedJournalEntryResponse(journalEntry))
   } catch (error) {
     const accessError = getJournalAccessError(error)

@@ -7,7 +7,7 @@ import {
   type FounderCalibrationScenario,
 } from "./founder-calibration-scenarios.js"
 import {
-  parseFounderCalibrationEmails,
+  isFounderCalibrationUser,
   resolveFounderCalibrationUserFilter,
   type FounderCalibrationFilterMode,
   type FounderCalibrationParticipantRole,
@@ -319,15 +319,9 @@ export async function runFounderCalibrationJournalReadiness(input: {
   }
 
   const participant = await readJournalParticipantSafely(input)
-  if (participant.status === "missing_table") {
-    return buildFounderCalibrationJournalReadiness({
-      founderCalibrationMode: readFounderCalibrationModeFromEnv(input.email),
-      participant: null,
-    })
-  }
   if (!participant.record) {
     return buildFounderCalibrationJournalReadiness({
-      founderCalibrationMode: input.founderCalibrationMode ?? await readFallbackFounderCalibrationMode(input.email),
+      founderCalibrationMode: await isFounderCalibrationUser(input.email),
       participant: null,
     })
   }
@@ -500,31 +494,6 @@ async function readJournalParticipantSafely(input: { userId: string; email: stri
     if (isMissingFounderParticipantTable(error)) return { status: "missing_table" as const, record: null }
     throw error
   }
-}
-
-async function readFallbackFounderCalibrationMode(email: string) {
-  const activeParticipantCount = await readActiveFounderParticipantCountSafely()
-  if (activeParticipantCount === null) return readFounderCalibrationModeFromEnv(email)
-  if (activeParticipantCount > 0) return false
-  return readFounderCalibrationModeFromEnv(email)
-}
-
-async function readActiveFounderParticipantCountSafely() {
-  try {
-    return await prisma.founderCalibrationParticipant.count({
-      where: { status: "active" },
-    })
-  } catch (error) {
-    if (isMissingFounderParticipantTable(error)) return null
-    throw error
-  }
-}
-
-function readFounderCalibrationModeFromEnv(email: string) {
-  const normalizedEmail = email.toLowerCase()
-  const envEmails = parseFounderCalibrationEmails(process.env.FOUNDER_CALIBRATION_EMAILS)
-  if (envEmails.length > 0) return envEmails.includes(normalizedEmail)
-  return !["demo@inner-avatar.ai"].includes(normalizedEmail)
 }
 
 function isMissingFounderParticipantTable(error: unknown) {

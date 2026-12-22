@@ -73,7 +73,9 @@ export const GeneratedPromptSchema = z.object({
 })
 
 export const JournalAnalyzeRequestSchema = z.object({
-  text: z.string().trim().min(20, "Write at least 20 characters before reflecting."),
+  // A short request may need immediate support. Only apply the ordinary
+  // reflection minimum after triage, before creating a journal entry.
+  text: z.string().trim().min(1),
   draftId: z.string().min(1).optional(),
   inputMode: z.enum(["text", "voice"]).default("text"),
   handlingPreference: z.enum(["standard", "simpler", "gentler"]).optional(),

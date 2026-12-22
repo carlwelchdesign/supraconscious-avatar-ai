@@ -45,7 +45,7 @@ ${languageInstruction(language)}`,
   }
 }
 
-function classifyJournalSafetyLocally(text: string, language: ResponseLanguage): SafetyCheck {
+export function classifyJournalSafetyLocally(text: string, language: ResponseLanguage): SafetyCheck {
   const copy = localAiCopy(language).safety
   const normalized = text.toLowerCase()
   const mediumRisk = ["can't go on", "not safe", "dissociate", "dissociation", "unreal", "abuse", "coerced"]

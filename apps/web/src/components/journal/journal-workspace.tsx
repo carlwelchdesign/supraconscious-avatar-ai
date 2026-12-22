@@ -16,7 +16,8 @@ import type { PublicDimensionRationale } from "@/lib/dimension-rationale"
 import { resolveFounderCalibrationSubmissionScenario } from "@/lib/founder-calibration-submit"
 import { buildSpeakText } from "@/lib/voice/voice-config"
 import { LivingField } from "@/components/ambient/living-field"
-import { resolveLivingFieldState, shouldAutosaveDraft, type DraftSaveState } from "@/lib/journal-composer-state"
+import { useJournalDraft } from "./use-journal-draft"
+import { resolveLivingFieldState } from "@/lib/journal-composer-state"
 
 const CALIBRATION_PROMPTS = [
   {
@@ -178,6 +179,7 @@ export function JournalWorkspace({
   patternMemoryEnabled,
 }: Props) {
   const t = useTranslations("journal")
+  const policyLinks = useTranslations("common.policyLinks")
   const suggestedPrompt = suggestedCalibrationScenario
     ? CALIBRATION_PROMPTS.find((prompt) => prompt.scenario === suggestedCalibrationScenario)
     : null
@@ -188,8 +190,10 @@ export function JournalWorkspace({
     ? suggestedPrompt.text
     : "")
 
-  const [text, setText] = useState(initialText)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const session = useTranslations("sessionDetail")
+  const draft = useJournalDraft(initialText, initialDraft)
+  const { text, isSubmitting, busy, draftState } = draft
+  const reflectionPanel = useRef<HTMLElement>(null)
   const [error, setError] = useState("")
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
   const [calibrationScenario, setCalibrationScenario] = useState<FounderCalibrationScenario>(suggestedCalibrationScenario ?? "freeform")
@@ -197,12 +201,6 @@ export function JournalWorkspace({
   const [isFocused, setIsFocused] = useState(false)
   const [gentlerHandling, setGentlerHandling] = useState(false)
   const [motionEnabled, setMotionEnabled] = useState(true)
-  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine)
-  const [draftState, setDraftState] = useState<DraftSaveState>(initialDraft ? "saved" : "empty")
-  const draftId = useRef(initialDraft?.id ?? null)
-  const draftSaveInFlight = useRef<Promise<void> | null>(null)
-  const submissionInFlight = useRef(false)
-  const lastSavedText = useRef(initialDraft?.rawText ?? "")
 
   const voice = voicePrefs ?? {
     voiceEnabled: false,
@@ -212,16 +210,15 @@ export function JournalWorkspace({
     voiceSpeed: 1.0,
   }
 
-  async function handleSubmit() {
-    if (submissionInFlight.current) return
-    submissionInFlight.current = true
+  function handleSubmit() {
+    return draft.withDraft("submit", analyze)
+  }
+
+  async function analyze(draftId: string | null) {
     setError("")
     setErrorStatus(null)
     setResult(null)
-    setIsSubmitting(true)
-
     try {
-      await draftSaveInFlight.current
       const submittedCalibrationScenario = resolveFounderCalibrationSubmissionScenario({
         founderCalibrationMode,
         text,
@@ -232,7 +229,7 @@ export function JournalWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text,
-          draftId: draftId.current ?? undefined,
+          draftId: draftId ?? undefined,
           calibrationScenario: submittedCalibrationScenario,
           handlingPreference: gentlerHandling ? "gentler" : "standard",
         }),
@@ -241,9 +238,7 @@ export function JournalWorkspace({
       if (!response.ok) {
         setErrorStatus(response.status)
         if (response.status === 503 && payload.code === "reflection_unavailable" && typeof payload.draftId === "string") {
-          lastSavedText.current = text
-          draftId.current = payload.draftId
-          setDraftState("saved")
+          draft.remember(payload.draftId, text)
           setError(t("journalErrorUnavailable"))
         } else {
           setError(userFacingJournalError(payload.error, response.status, t))
@@ -251,93 +246,46 @@ export function JournalWorkspace({
         return
       }
       setResult(payload)
-      lastSavedText.current = text
-      setDraftState("saved")
-      draftId.current = null
+      draft.remember(null, text)
     } catch {
       setErrorStatus(0)
       setError(t("transientError"))
-    } finally {
-      submissionInFlight.current = false
-      setIsSubmitting(false)
     }
   }
 
   useEffect(() => {
-    const online = () => setIsOnline(true)
-    const offline = () => {
-      setIsOnline(false)
-      setDraftState((current) => current === "empty" ? current : "offline")
-    }
-    window.addEventListener("online", online)
-    window.addEventListener("offline", offline)
-    return () => {
-      window.removeEventListener("online", online)
-      window.removeEventListener("offline", offline)
-    }
-  }, [])
+    if (result) reflectionPanel.current?.focus()
+  }, [result])
 
-  useEffect(() => {
-    if (!text.trim()) return
-    if (text === lastSavedText.current) return
-    if (!shouldAutosaveDraft({ text, isSubmitting, isOnline })) return
+  function edit(value: string) {
+    setError("")
+    setErrorStatus(null)
+    setResult(null)
+    draft.edit(value)
+  }
 
-    let cancelled = false
-    const timeout = window.setTimeout(async () => {
-      await draftSaveInFlight.current
-      if (cancelled || submissionInFlight.current || text === lastSavedText.current) return
-
-      setDraftState("saving")
-      const save = (async () => {
-        try {
-          const response = await fetch("/api/journal/draft", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: draftId.current ?? undefined, text }),
-          })
-          if (!response.ok) throw new Error("draft_save_failed")
-          const payload = await response.json()
-          draftId.current = payload.journalEntry.id
-          lastSavedText.current = text
-          if (!cancelled) setDraftState("saved")
-        } catch {
-          if (!cancelled) setDraftState(navigator.onLine ? "error" : "offline")
-        }
-      })()
-      draftSaveInFlight.current = save
-      await save
-      draftSaveInFlight.current = null
-    }, 900)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timeout)
-    }
-  }, [isOnline, isSubmitting, text])
+  async function handleDiscard() {
+    if (!window.confirm(t("discardConfirm"))) return
+    setError("")
+    setErrorStatus(null)
+    await draft.discard()
+  }
 
   const handleTranscribe = (transcribed: string) => {
-    setDraftState(isOnline ? "dirty" : "offline")
-    setText((prev) => (prev.trim() ? `${prev}\n${transcribed}` : transcribed))
+    edit(text.trim() ? `${text}\n${transcribed}` : transcribed)
   }
 
   const applyCalibrationPrompt = (prompt: (typeof CALIBRATION_PROMPTS)[number]) => {
-    setDraftState(isOnline ? "dirty" : "offline")
     setCalibrationScenario(prompt.scenario)
-    const promptText = prompt.text
-    setText((prev) => {
-      const trimmed = prev.trim()
-      if (!trimmed || CALIBRATION_PROMPT_TEXTS.has(trimmed)) return promptText
-      return `${prev}\n\n${promptText}`
-    })
+    const trimmed = text.trim()
+    edit(!trimmed || CALIBRATION_PROMPT_TEXTS.has(trimmed) ? prompt.text : `${text}\n\n${prompt.text}`)
   }
   const trimmedText = text.trim()
   const founderFirstSessionNeedsContext = founderCalibrationMode && needsFounderFirstSessionGuide && !result
   const founderOnlyHasPromptText = founderFirstSessionNeedsContext && CALIBRATION_PROMPT_TEXTS.has(trimmedText)
-  const canSubmit = trimmedText.length >= 20 && !founderOnlyHasPromptText
-  const followUpPrompt = result
-    && result.safety.severity !== "high"
-    && result.safety.allowReflectiveFlow !== false
-    ? result.prompt
-    : null
+  const canSubmit = trimmedText.length > 0 && !founderOnlyHasPromptText && !result
+  const requiresGrounding = result && (result.safety.severity === "high" || result.safety.allowReflectiveFlow === false)
+  const followUpPrompt = result && !requiresGrounding ? result.prompt : null
   const wordCount = trimmedText ? trimmedText.split(/\s+/).length : 0
   const fieldState = resolveLivingFieldState({
     hasText: Boolean(trimmedText),
@@ -381,6 +329,10 @@ export function JournalWorkspace({
         <p className="mt-5 text-[17px] font-light text-[var(--text-secondary)]">
           {t("helper")}
         </p>
+        <Link href="/safety#immediate-help" hrefLang="en" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--text-primary)] underline underline-offset-4">
+          {t("urgentSupportResources")}
+        </Link>
+        {!draft.isOnline && <p role="status" className="text-sm text-[var(--text-primary)]">{t("offlineSupport")}</p>}
       </div>
 
       {founderCalibrationMode && (
@@ -432,7 +384,7 @@ export function JournalWorkspace({
                   key={prompt.scenario}
                   type="button"
                   onClick={() => applyCalibrationPrompt(prompt)}
-                  disabled={isSubmitting}
+                  disabled={busy}
                   className="rounded-full border px-3 py-1.5 text-[11px] font-medium transition hover:bg-[rgba(43,27,53,0.04)] disabled:cursor-not-allowed disabled:opacity-40"
                   style={{
                     borderColor: selected ? "rgba(184,137,90,0.42)" : "rgba(43,27,53,0.08)",
@@ -450,7 +402,7 @@ export function JournalWorkspace({
         </section>
       )}
 
-      {localizedThresholdPrompt && (
+      {!requiresGrounding && localizedThresholdPrompt && (
         <section
           className="rounded-3xl border px-6 py-5"
           style={{
@@ -491,7 +443,7 @@ export function JournalWorkspace({
         </div>
         <div className="flex min-h-28 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-5">
           <span><span className="observatory-label block">{t("gentlerHandling")}</span><span className="mt-1 block text-xs text-[var(--text-secondary)]">{t("gentlerHandlingHelp")}</span></span>
-          <ObservatorySwitch checked={gentlerHandling} onChange={setGentlerHandling} label={t("gentlerHandling")} />
+          <ObservatorySwitch disabled={busy} checked={gentlerHandling} onChange={setGentlerHandling} label={t("gentlerHandling")} />
         </div>
         <div className="flex min-h-28 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-5">
           <div>
@@ -511,7 +463,10 @@ export function JournalWorkspace({
             <div>
               <p className="observatory-label text-[var(--signal-selection)]">{t("privacyTitle")}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{t("privacyNote")}</p>
-              <Link href="/settings" className="mt-2 inline-block text-sm text-[var(--signal-selection)] underline-offset-4 hover:underline">{t("reviewPrivacyControl")}</Link>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[var(--text-primary)] underline-offset-4">
+                <Link href="/settings" className="underline">{t("reviewPrivacyControl")}</Link>
+                <Link href="/privacy" hrefLang="en" className="underline">{policyLinks("privacy")}</Link>
+              </div>
             </div>
           </div>
         </div>
@@ -546,14 +501,12 @@ export function JournalWorkspace({
             <div className="px-8 pt-6 pb-8">
               <textarea
                 value={text}
-                onChange={(e) => {
-                  setText(e.target.value)
-                  setDraftState(e.target.value.trim() ? (isOnline ? "dirty" : "offline") : "empty")
-                }}
+                aria-label={t("title")}
+                onChange={(e) => edit(e.target.value)}
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setIsFocused(false)}
-                readOnly={isSubmitting}
-                aria-busy={isSubmitting}
+                readOnly={busy}
+                aria-busy={busy}
                 placeholder={t("journalPlaceholder")}
                 className="journal-lines min-h-[360px] w-full resize-none bg-transparent font-sans text-[18px] font-light leading-[1.95] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]/45 read-only:cursor-default read-only:opacity-75 sm:min-h-[400px] xl:min-h-[420px]"
                 style={{ caretColor: "var(--clay)" }}
@@ -562,10 +515,10 @@ export function JournalWorkspace({
 
             {/* Editor footer */}
             <div
-              className="flex items-center justify-between px-8 py-4 border-t"
+              className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8 border-t"
               style={{ borderColor: "rgba(43,27,53,0.06)" }}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2 text-[12px] font-light text-[var(--text-secondary)]" role="status" aria-live="polite">
                   {draftState === "saving" && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />}
                   {draftState === "saved" && <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--signal-success)]" />}
@@ -573,8 +526,13 @@ export function JournalWorkspace({
                   {draftState === "empty" && <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />}
                   <span>{t(`draftStates.${draftState}`)}</span>
                 </div>
+                {draft.canDiscard && (
+                  <button type="button" className="min-h-11 text-sm text-[var(--text-primary)] underline underline-offset-4" disabled={busy || !draft.isOnline} onClick={handleDiscard}>
+                    {t("discardDraft")}
+                  </button>
+                )}
                 {voice.voiceEnabled && (
-                  <MicButton onTranscribe={handleTranscribe} disabled={isSubmitting} />
+                  <MicButton onTranscribe={handleTranscribe} disabled={busy} />
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-3">
@@ -586,7 +544,7 @@ export function JournalWorkspace({
                 </Link>
                 <button
                   onClick={handleSubmit}
-                  disabled={isSubmitting || !canSubmit}
+                  disabled={busy || !canSubmit}
                   className="inline-flex min-h-12 items-center justify-center gap-3 rounded-md bg-[var(--action-primary)] px-7 py-3 text-sm font-medium text-[var(--action-on-primary)] shadow-[var(--shadow-soft)] transition-all hover:-translate-y-px hover:bg-[var(--action-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40 disabled:transform-none"
                 >
                   {isSubmitting ? (
@@ -597,10 +555,8 @@ export function JournalWorkspace({
                 </button>
               </div>
             </div>
-            {text.trim().length > 0 && text.trim().length < 20 && (
-              <p className="px-8 pb-4 text-[11px] font-light text-[var(--plum-soft)]/70">
-                {t("addMoreContext")}
-              </p>
+            {draft.discardFailed && (
+              <p role="alert" className="px-5 pb-4 text-sm text-[var(--destructive)] sm:px-8">{t("discardFailed")}</p>
             )}
             {founderOnlyHasPromptText && (
               <p className="px-8 pb-4 text-[11px] font-light text-[var(--plum-soft)]/70">
@@ -621,7 +577,7 @@ export function JournalWorkspace({
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span>{error}</span>
-                {errorStatus !== 401 && errorStatus !== 403 && (
+                {(errorStatus === 0 || errorStatus === 429 || (errorStatus ?? 0) >= 500) && (
                   <button type="button" onClick={handleSubmit} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-current px-4 py-2 font-medium">
                     <RotateCcw aria-hidden="true" className="h-4 w-4" /> {t("retry")}
                   </button>
@@ -632,7 +588,7 @@ export function JournalWorkspace({
         </section>
 
         {/* ── Reflection panel ───────────────────────────────────── */}
-        <aside className="space-y-4 lg:col-start-2 lg:row-start-2">
+        <aside ref={reflectionPanel} tabIndex={-1} className="scroll-mt-24 space-y-4 lg:col-start-2 lg:row-start-2">
 
           {/* Guide header */}
           {(isSubmitting || result) ? <div
@@ -645,9 +601,9 @@ export function JournalWorkspace({
             {isSubmitting ? null : (
               <div className="flex flex-col items-center text-center mb-5">
                 <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--clay)]">
-                  {t("guideResponse")}
+                  {requiresGrounding ? session("groundingEyebrow") : t("guideResponse")}
                 </p>
-                <p className="text-[12px] font-light text-[var(--plum-soft)]">{t("innerCouncil")}</p>
+                <p className="text-[12px] font-light text-[var(--plum-soft)]">{requiresGrounding ? session("groundingTitle") : t("supraconsciousGuide")}</p>
               </div>
             )}
 
@@ -668,7 +624,7 @@ export function JournalWorkspace({
                     {result.avatarResponse.mirror}
                   </p>
                 )}
-                {result.avatarResponse.patternName && (
+                {!requiresGrounding && result.avatarResponse.patternName && (
                   <div
                     className="inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.1em] uppercase px-3 py-1.5 rounded-full"
                     style={{
@@ -680,7 +636,7 @@ export function JournalWorkspace({
                     {result.avatarResponse.patternName}
                   </div>
                 )}
-                {result.avatarResponse.contradiction && (
+                {!requiresGrounding && result.avatarResponse.contradiction && (
                   <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
                     {result.avatarResponse.contradiction}
                   </p>
@@ -706,9 +662,11 @@ export function JournalWorkspace({
                       border: "1px solid rgba(184,137,90,0.15)",
                     }}
                   >
-                    <p className="text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--clay)] mb-2">
-                      {t("oneGroundedStep")}
-                    </p>
+                    {!requiresGrounding && (
+                      <p className="text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--clay)] mb-2">
+                        {t("oneGroundedStep")}
+                      </p>
+                    )}
                     <p className="text-[14px] font-light text-[var(--plum-soft)] leading-relaxed">
                       {result.avatarResponse.integrationStep}
                     </p>
@@ -719,9 +677,14 @@ export function JournalWorkspace({
                     {result.avatarResponse.closingLine}
                   </p>
                 )}
+                {requiresGrounding && (
+                  <Link href="/safety#immediate-help" hrefLang="en" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--text-primary)] underline underline-offset-4">
+                    {t("urgentSupportResources")}
+                  </Link>
+                )}
 
                 {/* Audio player — only shown if safety allows and voice is configured */}
-                {speakText && result.safety.severity !== "high" && (
+                {speakText && !requiresGrounding && (
                   <div
                     className="pt-2 border-t"
                     style={{ borderColor: "rgba(43,27,53,0.06)" }}
@@ -743,11 +706,21 @@ export function JournalWorkspace({
             )}
           </div> : null}
 
-          {result?.dimensionRationale && (
+          {!requiresGrounding && result?.journalEntry?.id && (
+            <Link
+              href={`/journal/${encodeURIComponent(result.journalEntry.id)}#carry-forward`}
+              className="inline-flex min-h-12 items-center gap-3 rounded-md bg-[var(--action-primary)] px-5 py-3 text-sm font-medium text-[var(--action-on-primary)]"
+            >
+              {session("memberActionTitle")}
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          )}
+
+          {!requiresGrounding && result?.dimensionRationale && (
             <DimensionRationalePanel rationale={result.dimensionRationale} />
           )}
 
-          {result?.sourceProvenance && (
+          {!requiresGrounding && result?.sourceProvenance && (
             <div
               className="rounded-3xl border p-6"
               style={{
@@ -792,17 +765,17 @@ export function JournalWorkspace({
 
           {/* Generated prompt */}
           {followUpPrompt && (
-            <div
+            <details
               className="rounded-3xl border p-6"
               style={{
                 background: "var(--pearl)",
                 borderColor: "rgba(43,27,53,0.07)",
               }}
             >
-              <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--plum-soft)] mb-4">
+              <summary className="cursor-pointer text-sm font-medium text-[var(--text-primary)]">
                 {t("generatedPrompt")}
-              </p>
-              <div className="space-y-3">
+              </summary>
+              <div className="mt-4 space-y-3">
                 <h3 className="font-display text-[20px] font-medium text-[var(--primary)] leading-snug">
                   {followUpPrompt.title}
                 </h3>
@@ -821,7 +794,7 @@ export function JournalWorkspace({
                   {followUpPrompt.integration}
                 </p>
               </div>
-            </div>
+            </details>
           )}
 
         </aside>
@@ -839,7 +812,7 @@ function userFacingJournalError(error: unknown, status: number, t: JournalTransl
   if (status === 401) return t("journalErrorSignIn")
   if (status === 403) return t("journalErrorPermission")
   if (status === 429) return t("journalErrorRate")
-  if (status === 400 && message) return message
+  if ((status === 400 || status === 409) && message) return message
   if (status >= 500) return t("journalErrorServer")
   return t("transientError")
 }

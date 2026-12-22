@@ -6,10 +6,11 @@ import { OPTIONAL_PILOT_CONSENTS, PILOT_CONSENT_VERSION, REQUIRED_PILOT_CONSENTS
 import { readSafeNextPath } from "@inner-avatar/auth/safe-redirect"
 import { emitPilotEvent } from "@inner-avatar/ai"
 import { prisma } from "@inner-avatar/db"
+import { acceptsCurrentPilotConsent } from "@/lib/onboarding-consent-copy"
 
 export async function acceptPilotOrientationAction(formData: FormData) {
   const user = await requireAppUser()
-  const accepted = REQUIRED_PILOT_CONSENTS.every((type) => formData.get(type) === "on")
+  const accepted = acceptsCurrentPilotConsent(formData)
   const patternMemoryGranted = formData.get("pattern_memory") === "on"
   const nextPath = readSafeNextPath(formData.get("next"))
 

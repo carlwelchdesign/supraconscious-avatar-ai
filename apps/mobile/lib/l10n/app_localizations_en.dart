@@ -9,6 +9,85 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get urgentHelp => 'Urgent help';
+
+  @override
+  String get urgentGuidance =>
+      'If you or someone else is in immediate danger, call your local emergency number now. If you can, ask someone you trust to stay with you. This app cannot call for help.';
+
+  @override
+  String get discardDraft => 'Discard draft';
+
+  @override
+  String get discardDraftPrompt =>
+      'Remove this draft from your journal and clear the editor?';
+
+  @override
+  String get draftStillSaved => 'Your saved draft is still in your journal.';
+
+  @override
+  String get removeChoice => 'Remove choice';
+
+  @override
+  String get removeChoicePrompt => 'Remove this saved choice?';
+
+  @override
+  String get openInBrowser => 'Open this address in your browser';
+
+  @override
+  String get returnToJournal => 'Return to journal';
+
+  @override
+  String get policyPrivacy => 'Privacy';
+
+  @override
+  String get policyTerms => 'Terms';
+
+  @override
+  String get policySafety => 'Safety';
+
+  @override
+  String get urgentSupportResources => 'Find urgent support resources';
+
+  @override
+  String get addMoreContext =>
+      'For a reflection, write at least 20 characters. You can open urgent support at any time.';
+
+  @override
+  String get discardFailed =>
+      'Couldn’t discard the draft. Try again when connected.';
+
+  @override
+  String get consentRequired =>
+      'Take a moment to review and accept each required item before you begin.';
+
+  @override
+  String get requiredLabel => 'required';
+
+  @override
+  String get optionalLabel => 'optional';
+
+  @override
+  String get consentPrivacyTerms =>
+      'I understand what is stored and processed.';
+
+  @override
+  String get consentAiProcessing =>
+      'I consent to AI processing for reflective responses.';
+
+  @override
+  String get consentPatternMemory =>
+      'Optionally remember recurring signals. I can turn this off later in settings.';
+
+  @override
+  String get consentPilotParticipation =>
+      'I understand this is an early guided reflection experience.';
+
+  @override
+  String get consentSafetyLimits =>
+      'I understand this is not therapy, diagnosis, crisis care, or emergency monitoring.';
+
+  @override
   String get appTitle => 'Supraconscious';
 
   @override
@@ -107,8 +186,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gentlerHandling => 'Gentler handling';
 
   @override
+  String get choiceHelp =>
+      'You can choose to pause, rest, or leave this open. Only what you save stays with this reflection.';
+
+  @override
+  String get choiceSkip => 'Skip for now';
+
+  @override
+  String get choiceSkipped => 'You can come back to this anytime.';
+
+  @override
+  String get choiceAdd => 'Add a choice';
+
+  @override
   String get gentlerHandlingSubtitle =>
-      'The Guide will respond with extra care and a slower pace.';
+      'A shorter reflection with room to pause and no exercise.';
 
   @override
   String get livingField => 'Living field';

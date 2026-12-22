@@ -38,3 +38,10 @@ test("public rationale stays absent during plain grounding or without selected d
   assert.equal(buildPublicDimensionRationale({ safetyMode: "plain_grounding", selected: [] }), null)
   assert.equal(buildPublicDimensionRationale({ safetyMode: "reflective", selected: [] }), null)
 })
+
+test("pairing possibility with protection never attributes possibility language to the writer", () => {
+  const result = buildPublicDimensionRationale({ safetyMode: "reflective", selected: [
+    { dimension: "genius", order: 1, depth: 1, reasonCodes: ["protection_capacity_pair"] },
+  ] })
+  assert.deepEqual(result?.selected[0]?.signals, ["protection_or_risk"])
+})

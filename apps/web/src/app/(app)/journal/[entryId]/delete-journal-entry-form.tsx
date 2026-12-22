@@ -23,8 +23,11 @@ export function DeleteJournalEntryForm({ action, journalEntryId, labels }: Props
       <input type="hidden" name="journalEntryId" value={journalEntryId} />
       <button
         type={armed ? "submit" : "button"}
-        onClick={() => {
-          if (!armed) setArmed(true)
+        onClick={(event) => {
+          if (armed) return
+          // React can change the button type before the browser runs its default action.
+          event.preventDefault()
+          setArmed(true)
         }}
         className="rounded-full border px-4 py-2 text-[12px] font-medium text-[var(--plum-soft)] hover:bg-[rgba(43,27,53,0.04)]"
         style={{ borderColor: "rgba(43,27,53,0.08)" }}

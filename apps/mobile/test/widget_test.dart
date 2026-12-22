@@ -1,15 +1,416 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:inner_council_mobile/l10n/app_localizations.dart';
 import 'package:inner_council_mobile/src/app.dart';
 import 'package:inner_council_mobile/src/mobile_api.dart';
 import 'package:inner_council_mobile/src/session_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('switching accounts clears private dashboard excerpts', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _AccountSwitchApi();
+    await tester.pumpWidget(_testApp(api));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic alpha entry'), findsOneWidget);
+    await _switchAccounts(tester);
+    expect(find.text('Synthetic alpha entry'), findsNothing);
+    expect(find.text('Synthetic beta entry'), findsOneWidget);
+    expect(api.n, 2);
+  });
+
+  testWidgets('a late dashboard response cannot update another session', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final api = _AccountSwitchApi(delayAlpha: gate);
+    await tester.pumpWidget(_testApp(api));
+    await tester.pump();
+    await tester.pump();
+    expect(api.n, 1);
+    await _switchAccounts(tester);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic alpha entry'), findsNothing);
+    expect(find.text('Synthetic beta entry'), findsOneWidget);
+  });
+
+  test(
+    'a late response cannot reinstall a logged-out session cookie',
+    () async {
+      final pending = Completer<http.Response>();
+      final httpClient = MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/mobile/dashboard':
+            return pending.future;
+          case '/api/mobile/auth/logout':
+            return http.Response('{}', 200);
+          case '/api/mobile/auth/login':
+            return http.Response(
+              '{}',
+              200,
+              headers: {'set-cookie': 'session=beta; Path=/'},
+            );
+          default:
+            expect(request.headers['cookie'], 'session=beta');
+            return http.Response('{}', 200);
+        }
+      });
+      final api = InnerCouncilApiClient(
+        baseUrl: 'https://example.test',
+        httpClient: httpClient,
+      );
+      final stale = expectLater(
+        api.getDashboard(),
+        throwsA(isA<MobileApiException>()),
+      );
+      await api.logout();
+      await api.login(email: 'beta@example.test', password: 'synthetic');
+      pending.complete(
+        http.Response(
+          '{}',
+          200,
+          headers: {'set-cookie': 'session=alpha; Path=/'},
+        ),
+      );
+      await stale;
+      await api.getSession();
+    },
+  );
+
+  testWidgets('grounded saved session has only support and no exercise', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_testApp(_AccountSwitchApi()));
+    await tester.pumpAndSettle();
+    await _openDetail(tester);
+    expect(find.text('Find urgent support resources'), findsOneWidget);
+    expect(find.text('Review and carry forward'), findsNothing);
+    expect(find.text('Save this choice'), findsNothing);
+    expect(find.text('Save feedback'), findsNothing);
+    expect(find.text('Correct this'), findsNothing);
+  });
+
+  testWidgets('consent needs affirmative checks with memory off by default', (
+    tester,
+  ) async {
+    final api = _ConsentApi();
+    await tester.pumpWidget(_testApp(api));
+    await tester.pumpAndSettle();
+    final submit = find.widgetWithText(FilledButton, 'Continue');
+    final boxes = tester.widgetList<CheckboxListTile>(
+      find.byType(CheckboxListTile),
+    );
+    expect(
+      boxes.every((it) => it.value == false && it.onChanged != null),
+      isTrue,
+    );
+    for (final name in ['Privacy', 'Terms', 'Safety']) {
+      expect(find.widgetWithText(TextButton, name), findsOneWidget);
+    }
+    for (final type in [
+      'privacy_terms',
+      'pilot_participation',
+      'ai_processing',
+      'safety_limits',
+    ]) {
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      final box = find.byKey(ValueKey(type));
+      await tester.ensureVisible(box);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      api.grants,
+      unorderedEquals([
+        'privacy_terms',
+        'pilot_participation',
+        'ai_processing',
+        'safety_limits',
+      ]),
+    );
+    expect(api.memory, isFalse);
+    expect(api.version, _onboardingRequired().consent.version);
+  });
+
+  for (final locale in ['en', 'de', 'el', 'es', 'fr', 'zh-Hans']) {
+    testWidgets(
+      'urgent help before entry, on short input, and after reopening ($locale)',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final api = _JournalApi(locale: locale);
+        await _openJournal(tester, api);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(JournalTab)),
+        );
+        expect(l10n.localeName.replaceAll('_', '-'), locale);
+        await tester.tap(find.text(l10n.urgentHelp));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.urgentGuidance), findsOneWidget);
+        await tester.tap(find.byType(CloseButton));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, 'Help');
+        await tester.pump();
+        final submit = find.text(l10n.askCouncil);
+        await _scrollJournalTo(tester, submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(api.submitted, ['Help']);
+        expect(find.text(l10n.urgentGuidance), findsOneWidget);
+        expect(find.text(l10n.urgentSupportResources), findsOneWidget);
+        expect(find.text('ordinary exercise'), findsNothing);
+        expect(find.text(l10n.askCouncil), findsNothing);
+        expect(find.text(l10n.gentlerHandling), findsNothing);
+        expect(find.text(l10n.reviewCarryForward), findsNothing);
+        expect(find.text(l10n.choiceSkip), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+        await _openDetail(tester);
+        expect(find.text(l10n.urgentGuidance), findsOneWidget);
+        expect(find.text(l10n.reviewCarryForward), findsNothing);
+        expect(find.text(l10n.saveEmbodimentGate), findsNothing);
+      },
+    );
+  }
+
+  testWidgets(
+    'short ordinary input receives a localized hint and keeps its text',
+    (tester) async {
+      final api = _JournalApi(locale: 'es', tooShort: true);
+      await _openJournal(tester, api);
+      final l10n = AppLocalizations.of(tester.element(find.byType(JournalTab)));
+      final editor = find.byType(TextField).last;
+      final controller = tester.widget<TextField>(editor).controller!;
+      await tester.enterText(editor, 'Hola');
+      await tester.pump();
+      final submit = find.text(l10n.askCouncil);
+      await _scrollJournalTo(tester, submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.addMoreContext), findsOneWidget);
+      expect(controller.text, 'Hola');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(api.writes, [('Hola', null)]);
+    },
+  );
+
+  testWidgets(
+    'edits during a slow save queue the latest text on the same draft',
+    (tester) async {
+      final first = Completer<String>();
+      final api = _JournalApi(firstWrite: first);
+      await _openJournal(tester, api);
+      final editor = find.byType(TextField).last;
+      await tester.enterText(editor, 'First line');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(editor, 'Latest line');
+      await tester.pump(const Duration(seconds: 1));
+      expect(api.writes, [('First line', null)]);
+      first.complete('draft-1');
+      await tester.pumpAndSettle();
+      expect(api.writes, [('First line', null), ('Latest line', 'draft-1')]);
+      await _scrollJournalTo(
+        tester,
+        find.textContaining('Draft saved privately'),
+      );
+      expect(find.textContaining('Draft saved privately'), findsOneWidget);
+      await _scrollJournalTo(tester, find.byType(TextField), delta: -160);
+      await tester.enterText(editor, '');
+      await tester.pumpAndSettle();
+      await _scrollJournalTo(
+        tester,
+        find.text('Your saved draft is still in your journal.'),
+      );
+      expect(
+        find.text('Your saved draft is still in your journal.'),
+        findsOneWidget,
+      );
+      await _discard(tester);
+      expect(api.deleted, ['draft-1']);
+      expect(find.text('Discard draft'), findsNothing);
+    },
+  );
+
+  testWidgets('discard waits for the first save and cancels later edits', (
+    tester,
+  ) async {
+    final first = Completer<String>();
+    final api = _JournalApi(firstWrite: first);
+    await _openJournal(tester, api);
+    final editor = find.byType(TextField).last;
+    await tester.enterText(editor, 'First line');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(editor, 'Latest line');
+    await tester.pump();
+    await _discard(tester);
+    expect(api.deleted, isEmpty);
+    first.complete('draft-1');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(api.deleted, ['draft-1']);
+    expect(api.writes, [('First line', null)]);
+    expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
+  });
+
+  testWidgets(
+    'an offline discard keeps the original draft until the retry succeeds',
+    (tester) async {
+      final api = _JournalApi()..failDiscard = true;
+      await _openJournal(tester, api);
+      final editor = find.byType(TextField).last;
+      final controller = tester.widget<TextField>(editor).controller!;
+      await tester.enterText(editor, 'Keep this line');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await _discard(tester);
+      expect(controller.text, 'Keep this line');
+      expect(api.deleted, isEmpty);
+      final l10n = AppLocalizations.of(tester.element(find.byType(JournalTab)));
+      await _scrollJournalTo(tester, find.text(l10n.discardFailed));
+      expect(find.text(l10n.discardFailed), findsOneWidget);
+      api.failDiscard = false;
+      await _scrollJournalTo(tester, find.text(l10n.discardDraft), delta: -160);
+      await _discard(tester);
+      expect(controller.text, isEmpty);
+      expect(api.deleted, ['draft-1']);
+    },
+  );
+
+  testWidgets('changing tabs during debounce keeps the draft and urgent help', (
+    tester,
+  ) async {
+    final api = _JournalApi();
+    await _openJournal(tester, api);
+    final editor = find.byType(TextField).last;
+    await tester.enterText(editor, 'Do not lose this');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.dashboard_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Urgent help'), findsOneWidget);
+    expect(api.writes, [('Do not lose this', null)]);
+    await tester.tap(find.byIcon(Icons.edit_note_outlined));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(editor).controller!.text,
+      'Do not lose this',
+    );
+  });
+
+  test('high severity overrides conflicting permission to reflect', () {
+    final immediate = JournalAnalyzeResult.fromJson({
+      'safety': {'severity': 'high', 'allowReflectiveFlow': true},
+      'dimensionRationale': {'reflectionSessionId': 'should-not-open'},
+    });
+    final saved = MobileSavedSessionDetail.fromJson({
+      'status': 'completed',
+      'reflectionSession': {'responseMode': 'grounding'},
+    });
+    expect(immediate.requiresGrounding, isTrue);
+    expect(immediate.reflectionSessionId, isNull);
+    expect(saved.requiresGrounding, isTrue);
+    expect(saved.canReflect, isFalse);
+  });
+
+  testWidgets(
+    'fresh reflection opens its own saved choice and allows skipping and resuming',
+    (tester) async {
+      final api = _FreshReflectionApi();
+      await _submitOrdinary(tester, api);
+      final review = find.text('Review and carry forward');
+      await _scrollJournalTo(tester, review);
+      expect(review, findsOneWidget);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(api.opened, ['current-session']);
+      expect(find.text('Skip for now').hitTestable(), findsOneWidget);
+      expect(find.byType(SavedSessionDetailScreen), findsOneWidget);
+      final editor = find.byType(TextField).last;
+      await tester.enterText(editor, 'Unsent choice');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Skip for now'));
+      await tester.tap(find.text('Skip for now'));
+      await tester.pumpAndSettle();
+      expect(find.text('You can come back to this anytime.'), findsOneWidget);
+      expect(find.text('Save this choice'), findsNothing);
+      await tester.ensureVisible(find.text('Add a choice'));
+      await tester.tap(find.text('Add a choice'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
+      expect(api.saves, 0);
+      expect(api.choice, isNull);
+      await _switchAccounts(tester);
+      expect(find.byType(SavedSessionDetailScreen), findsNothing);
+      expect(find.text('Synthetic beta entry'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'gentle result renders one mirror and one question without analysis or exercise',
+    (tester) async {
+      final api = _FreshReflectionApi();
+      await _submitOrdinary(tester, api, gentle: true);
+      expect(find.text('One possible reading'), findsOneWidget);
+      expect(find.text('What fits?'), findsOneWidget);
+      for (final extra in [
+        'Private analysis',
+        'Extra title',
+        'Unneeded label',
+        'Extra interpretation',
+        'Ordinary exercise',
+        'Closing text',
+      ]) {
+        expect(find.text(extra), findsNothing, reason: extra);
+      }
+    },
+  );
+
+  testWidgets('ordinary choice can be edited, revisited and removed', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _ChoiceApi();
+    await tester.pumpWidget(_testApp(api));
+    await tester.pumpAndSettle();
+    await _openDetail(tester);
+    await tester.tap(find.text('Review and carry forward'));
+    await tester.pumpAndSettle();
+    final editor = find.byType(TextField).last;
+    expect(tester.widget<TextField>(editor).controller!.text, 'First choice');
+    await tester.enterText(editor, 'Updated choice');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save this choice'));
+    await tester.tap(find.text('Save this choice'));
+    await tester.pumpAndSettle();
+    expect(api.choice, 'Updated choice');
+    expect(tester.widget<TextField>(editor).controller!.text, 'Updated choice');
+    final remove = find.widgetWithText(TextButton, 'Remove choice');
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove choice'));
+    await tester.pumpAndSettle();
+    expect(api.choice, isNull);
+    expect(find.text('Remove choice'), findsNothing);
+  });
+
   late GoldenFileComparator previousGoldenFileComparator;
 
   setUpAll(() {
@@ -69,6 +470,7 @@ void main() {
     expect(find.text('Begin your first reflection'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('API: http://localhost:3000'), findsOneWidget);
+    expect(find.text('Urgent help'), findsOneWidget);
   });
 
   testWidgets('landing language selector updates localized copy', (
@@ -187,7 +589,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Continue'), findsOneWidget);
-    expect(find.byType(CheckboxListTile), findsNWidgets(4));
+    expect(find.byType(CheckboxListTile), findsNWidgets(5));
   });
 
   testWidgets('bootstrap shows product shell when session is ready', (
@@ -771,6 +1173,12 @@ MobileSession _onboardingRequired() {
       hasRequiredConsents: false,
       items: [
         MobileConsentItem(
+          type: 'privacy_terms',
+          label: 'Privacy terms',
+          required: true,
+          granted: false,
+        ),
+        MobileConsentItem(
           type: 'pilot_participation',
           label: 'Pilot terms',
           required: true,
@@ -907,4 +1315,333 @@ MobileJournalPrompt _purposeGiftJournalPrompt() {
       translationKey: 'purposeGiftResponsibility',
     ),
   );
+}
+
+class _AccountSwitchApi extends _FakeApiClient {
+  _AccountSwitchApi({this.delayAlpha}) : super(_ready());
+  final Completer<void>? delayAlpha;
+  int n = 0;
+  String who = 'alpha';
+  @override
+  Future<MobileSession> getSession() async => who == 'none'
+      ? _unauthenticated()
+      : who == 'beta'
+      ? _beta()
+      : _ready();
+  @override
+  Future<void> logout() async {
+    who = 'none';
+  }
+
+  @override
+  Future<MobileSession> login({
+    required String email,
+    required String password,
+    String? preferredLanguage,
+  }) async {
+    who = 'beta';
+    return _beta();
+  }
+
+  @override
+  Future<MobileDashboard> getDashboard() async {
+    n++;
+    final name = who;
+    if (name == 'alpha' && delayAlpha != null) await delayAlpha!.future;
+    return MobileDashboard(
+      greetingName: name,
+      currentLevel: 1,
+      patternMemoryEnabled: false,
+      entryCount: 1,
+      activePatternCount: 0,
+      recentSessions: [
+        MobileSavedSessionSummary.fromJson({
+          'id': 's',
+          'status': 'completed',
+          'journalEntry': {'id': 'entry', 'excerpt': 'Synthetic $name entry'},
+        }),
+      ],
+    );
+  }
+
+  @override
+  Future<MobileSavedSessionDetail> getSavedSession(String sessionId) async =>
+      MobileSavedSessionDetail.fromJson({
+        'id': sessionId,
+        'status': 'grounded',
+        'sourceMode': 'none',
+        'journalEntry': {'id': 'j', 'text': 'Synthetic case'},
+        'avatarResponse': {'openingLine': 'Urgent support'},
+        'reflectionSession': {
+          'id': sessionId,
+          'dimensions': [],
+          'corrections': [],
+        },
+        'messages': [],
+        'synthesis': null,
+        'feedback': [],
+        'embodimentGateResponses': [],
+        'sourceGrounding': {'sources': []},
+      });
+}
+
+MobileSession _beta() {
+  return const MobileSession(
+    authenticated: true,
+    status: 'ready',
+    user: MobileUser(
+      email: 'beta@example.test',
+      name: 'Beta',
+      patternMemoryEnabled: true,
+      avatarTone: 'balanced',
+      intensityLevel: 3,
+      currentLevel: 1,
+      preferredLanguage: 'en',
+    ),
+    language: _languageState,
+    consent: MobileConsent(
+      version: '2026-06-01',
+      hasRequiredConsents: true,
+      items: [],
+    ),
+  );
+}
+
+Future<void> _switchAccounts(WidgetTester tester) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(InnerCouncilMobileApp)),
+  );
+  final ctl = container.read(sessionControllerProvider.notifier);
+  await ctl.logout();
+  await tester.pumpAndSettle();
+  expect(find.text('Synthetic alpha entry'), findsNothing);
+  await ctl.login('beta@example.test', 'synthetic');
+  await tester.pumpAndSettle();
+  expect(container.read(sessionControllerProvider).value?.user?.name, 'Beta');
+}
+
+Future<void> _openDetail(WidgetTester tester) async {
+  final context = tester.element(find.byType(ProductShell));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => const SavedSessionDetailScreen(sessionId: 'test'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openJournal(
+  WidgetTester tester,
+  InnerCouncilApiClient api,
+) async {
+  await tester.pumpWidget(_testApp(api));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.edit_note_outlined));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _discard(WidgetTester tester) async {
+  final discard = find.widgetWithText(TextButton, 'Discard draft');
+  await _scrollJournalTo(tester, discard);
+  await tester.tap(discard);
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(FilledButton, 'Discard draft'));
+  await tester.pumpAndSettle();
+}
+
+class _ConsentApi extends _FakeApiClient {
+  _ConsentApi() : super(_onboardingRequired());
+  String? version;
+  bool? memory;
+  List<String>? grants;
+
+  @override
+  Future<MobileSession> acceptConsent({
+    required String consentVersion,
+    required List<String> requiredConsents,
+    required bool patternMemoryGranted,
+  }) async {
+    version = consentVersion;
+    memory = patternMemoryGranted;
+    grants = requiredConsents;
+    return _ready();
+  }
+}
+
+class _JournalApi extends _FakeApiClient {
+  _JournalApi({String locale = 'en', this.tooShort = false, this.firstWrite})
+    : super(_ready().copyWithLanguage(locale), prompt: _emptyJournalPrompt());
+  final bool tooShort;
+  final Completer<String>? firstWrite;
+  final writes = <(String, String?)>[];
+  bool failDiscard = false;
+  final deleted = <String>[];
+  final submitted = <String>[];
+
+  @override
+  Future<String> saveJournalDraft(String text, {String? draftId}) async {
+    writes.add((text, draftId));
+    if (firstWrite != null && writes.length == 1) return firstWrite!.future;
+    return draftId ?? 'draft-1';
+  }
+
+  @override
+  Future<void> discardJournalDraft(String id) async {
+    if (failDiscard) throw MobileApiException('offline', 0);
+    deleted.add(id);
+  }
+
+  @override
+  Future<JournalAnalyzeResult> analyzeJournal(
+    String text, {
+    String? draftId,
+    bool gentlerHandling = false,
+  }) async {
+    submitted.add(text);
+    if (tooShort) {
+      throw MobileApiException('Short', 400, code: 'reflection_too_short');
+    }
+    return JournalAnalyzeResult.fromJson({
+      'safety': {'severity': 'medium', 'allowReflectiveFlow': false},
+      'dimensionRationale': {'reflectionSessionId': 'should-not-open'},
+      'avatarResponse': {'integrationStep': 'ordinary exercise'},
+      'prompt': null,
+    });
+  }
+
+  @override
+  Future<MobileSavedSessionDetail> getSavedSession(String sessionId) async =>
+      MobileSavedSessionDetail.fromJson({
+        'id': sessionId,
+        'status': 'completed',
+        'allowReflectiveFlow': false,
+        'avatarResponse': {'integrationStep': 'ordinary exercise'},
+      });
+}
+
+class _ChoiceApi extends _AccountSwitchApi {
+  String? choice = 'First choice';
+
+  @override
+  Future<MobileSavedSessionDetail> getSavedSession(String sessionId) async =>
+      MobileSavedSessionDetail.fromJson({
+        'id': sessionId,
+        'status': 'completed',
+        'journalEntry': {'text': 'Synthetic ordinary entry'},
+        'embodimentGateResponses': [
+          if (choice != null) {'id': 'choice-1', 'text': choice},
+        ],
+      });
+
+  @override
+  Future<Map<String, dynamic>> saveEmbodiment({
+    required String councilSessionId,
+    required String text,
+    String? responseId,
+  }) async {
+    expect(councilSessionId, 'test');
+    expect(responseId, 'choice-1');
+    choice = text;
+    return {};
+  }
+
+  @override
+  Future<void> removeEmbodiment({
+    required String councilSessionId,
+    required String responseId,
+  }) async {
+    expect(councilSessionId, 'test');
+    expect(responseId, 'choice-1');
+    choice = null;
+  }
+}
+
+Future<void> _scrollJournalTo(
+  WidgetTester tester,
+  Finder target, {
+  double delta = 160,
+}) async {
+  final scrollable = find
+      .descendant(
+        of: find.byType(JournalTab),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  await tester.scrollUntilVisible(target, delta, scrollable: scrollable);
+  await tester.pump();
+}
+
+Future<void> _submitOrdinary(
+  WidgetTester tester,
+  _FreshReflectionApi api, {
+  bool gentle = false,
+}) async {
+  await tester.binding.setSurfaceSize(const Size(390, 844));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await _openJournal(tester, api);
+  if (gentle) {
+    final toggle = find.text('Gentler handling');
+    await _scrollJournalTo(tester, toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await _scrollJournalTo(tester, find.byType(TextField), delta: -160);
+  }
+  await tester.enterText(
+    find.byType(TextField).last,
+    'I would like a quiet evening.',
+  );
+  await tester.pump();
+  final submit = find.text('Enter the Mirror');
+  await _scrollJournalTo(tester, submit);
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+}
+
+class _FreshReflectionApi extends _ChoiceApi {
+  _FreshReflectionApi() {
+    choice = null;
+  }
+  final opened = <String>[];
+  int saves = 0;
+
+  @override
+  Future<JournalAnalyzeResult> analyzeJournal(
+    String text, {
+    String? draftId,
+    bool gentlerHandling = false,
+  }) async => JournalAnalyzeResult.fromJson({
+    'journalEntry': {'id': 'journal-id'},
+    'safety': {'severity': 'low', 'allowReflectiveFlow': true},
+    'analysis': {'summary': 'Private analysis'},
+    'dimensionRationale': {
+      'reflectionSessionId': 'current-session',
+      'mode': gentlerHandling ? 'gentle_reflection' : 'reflective',
+    },
+    'avatarResponse': {
+      'openingLine': 'Extra title',
+      'mirror': 'One possible reading',
+      'socraticQuestion': 'What fits?',
+      'patternName': 'Unneeded label',
+      'contradiction': 'Extra interpretation',
+      'integrationStep': 'Ordinary exercise',
+      'closingLine': 'Closing text',
+    },
+  });
+
+  @override
+  Future<MobileSavedSessionDetail> getSavedSession(String sessionId) async {
+    opened.add(sessionId);
+    return super.getSavedSession(sessionId);
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveEmbodiment({
+    required String councilSessionId,
+    required String text,
+    String? responseId,
+  }) async {
+    saves++;
+    choice = text;
+    return {};
+  }
 }

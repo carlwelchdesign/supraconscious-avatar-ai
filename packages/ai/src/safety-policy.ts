@@ -145,16 +145,11 @@ export function enforceSafetyShortCircuit(
   language: ResponseLanguage = "en",
 ): SafetyCheck {
   const deterministicFlags = detectHighRiskCategories(text)
-  if (deterministicFlags.length === 0) {
-    if (proposed.severity === "high" || proposed.allowReflectiveFlow === false) {
-      return { ...proposed, allowReflectiveFlow: false }
-    }
-    return proposed
-  }
+  if (!deterministicFlags.length && !shouldShortCircuitReflection(proposed)) return proposed
 
   const copy = localAiCopy(language).safety
   return {
-    severity: "high",
+    severity: deterministicFlags.length ? "high" : proposed.severity,
     flags: Array.from(new Set([...proposed.flags, ...deterministicFlags])),
     recommendedAction: copy.highRecommendedAction,
     userMessage: copy.highUserMessage,

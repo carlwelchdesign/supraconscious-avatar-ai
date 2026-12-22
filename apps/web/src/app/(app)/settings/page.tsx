@@ -7,6 +7,7 @@ import { resolveWebLanguage, supportedLanguageOptions } from "@/lib/language"
 import { getWebMessages } from "@/lib/web-messages"
 import { VoiceSettingsSection } from "@/components/voice/VoiceSettingsSection"
 import { PasskeySettings } from "@/components/auth/passkey-settings"
+import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
 import { ClearPatternMemoryButton } from "./clear-pattern-memory-button"
 import { RevokeSessionsButton } from "./revoke-sessions-button"
 import {
@@ -131,6 +132,7 @@ export default async function SettingsPage({
           <p className="text-[12px] font-light leading-relaxed text-[var(--plum-soft)]">
             {settingsMessages.privacyDescription}
           </p>
+          <PublicPolicyLinks labels={commonMessages.policyLinks} className="mt-2 text-[var(--text-secondary)]" />
         </div>
       </div>
 

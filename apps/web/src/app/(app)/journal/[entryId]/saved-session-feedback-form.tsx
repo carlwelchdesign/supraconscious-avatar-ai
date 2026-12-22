@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useFormStatus } from "react-dom"
 import { FOUNDER_FEEDBACK_NOTE_TEMPLATES } from "@inner-avatar/ai/founder-feedback-notes"
 import {
   readInitialSavedSessionFeedbackType,
@@ -16,6 +17,7 @@ type Props = {
   founderCalibrationMode: boolean
   labels: {
     save: string
+    saving: string
     chooseBeforeSaving: string
     founderHelp: string
     founderPlaceholder: string
@@ -32,7 +34,7 @@ export function SavedSessionFeedbackForm({ action, councilSessionId, founderCali
   const canSubmit = Boolean(feedbackType)
 
   const applyTemplate = (template: string) => {
-    setNote((current) => (current.trim() ? `${current.trim()}\n${template}` : template))
+    setNote((current) => (current.trim() ? `${current.trim()}\n${template}` : template).slice(0, 500))
   }
 
   return (
@@ -46,7 +48,7 @@ export function SavedSessionFeedbackForm({ action, councilSessionId, founderCali
             type="button"
             aria-pressed={feedbackType === value}
             onClick={() => setFeedbackType(value)}
-            className="rounded-full border px-3 py-1.5 text-[11px] font-medium transition hover:bg-[rgba(43,27,53,0.04)]"
+            className="min-h-11 rounded-full border px-3 py-1.5 text-sm font-medium transition hover:bg-[rgba(43,27,53,0.04)]"
             style={{
               borderColor: feedbackType === value ? "rgba(184,137,90,0.42)" : "rgba(43,27,53,0.08)",
               background: feedbackType === value ? "rgba(184,137,90,0.1)" : "transparent",
@@ -59,11 +61,12 @@ export function SavedSessionFeedbackForm({ action, councilSessionId, founderCali
       </div>
       <textarea
         name="note"
+        aria-label={founderCalibrationMode ? labels.founderPlaceholder : labels.standardPlaceholder}
         value={note}
         onChange={(event) => setNote(event.target.value)}
         maxLength={500}
         placeholder={founderCalibrationMode ? labels.founderPlaceholder : labels.standardPlaceholder}
-        className="w-full min-h-[86px] resize-none rounded-xl border bg-transparent px-3 py-2 text-[12px] font-light leading-relaxed text-[var(--primary)] outline-none placeholder:text-[var(--plum-soft)]/45"
+        className="w-full min-h-[86px] resize-none rounded-xl border bg-transparent px-3 py-2 text-base font-light leading-relaxed text-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] placeholder:text-[var(--plum-soft)]"
         style={{ borderColor: "rgba(43,27,53,0.08)" }}
       />
       {founderCalibrationMode && (
@@ -91,14 +94,20 @@ export function SavedSessionFeedbackForm({ action, councilSessionId, founderCali
           )}
         </>
       )}
-      <button
-        type="submit"
-        disabled={!canSubmit}
-        className="rounded-full border px-3 py-1.5 text-[11px] font-medium text-[var(--plum-soft)] hover:bg-[rgba(43,27,53,0.04)] disabled:cursor-not-allowed disabled:opacity-40"
-        style={{ borderColor: "rgba(43,27,53,0.08)" }}
-      >
-        {labels.save}
-      </button>
+      <FeedbackSubmit canSubmit={canSubmit} labels={labels} />
     </form>
+  )
+}
+
+function FeedbackSubmit({ canSubmit, labels }: Pick<Props, "labels"> & { canSubmit: boolean }) {
+  const { pending } = useFormStatus()
+  return (
+    <button
+      type="submit"
+      disabled={!canSubmit || pending}
+      className="observatory-button-secondary min-h-11 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {pending ? labels.saving : labels.save}
+    </button>
   )
 }

@@ -7,10 +7,8 @@ export type FounderCalibrationParticipantRole = (typeof FOUNDER_CALIBRATION_PART
 export type FounderCalibrationParticipantStatus = (typeof FOUNDER_CALIBRATION_PARTICIPANT_STATUSES)[number]
 export type FounderCalibrationFilterMode = "db" | "env" | "fallback"
 
-const DEFAULT_EXCLUDED_EMAILS = ["demo@inner-avatar.ai"]
-
 export type FounderCalibrationUserWhere = {
-  email: { in?: string[]; notIn?: string[] }
+  email: { in: string[] }
 }
 
 export type FounderCalibrationFilter = {
@@ -59,10 +57,10 @@ export function resolveFounderCalibrationFilterFromInputs(input: FounderCalibrat
   }
 
   return {
-    where: { email: { notIn: DEFAULT_EXCLUDED_EMAILS } },
+    where: { email: { in: [] } },
     mode: "fallback",
     emails: [],
-    warnings: ["No active founder participants are configured; reports fall back to non-demo users."],
+    warnings: ["No active founder participants are configured. Reports include no users."],
   }
 }
 
@@ -78,8 +76,11 @@ export async function resolveFounderCalibrationUserFilter(
     }
   }
 
+  // Pausing the last participant must not reactivate an environment allowlist.
+  const pausedOnly = participants.length === 0 && await prismaClient.founderCalibrationParticipant.count() > 0
   return resolveFounderCalibrationFilterFromInputs({
     activeParticipantEmails: participants.map((participant) => participant.email),
+    envEmails: pausedOnly ? "" : undefined,
   })
 }
 
@@ -89,18 +90,8 @@ export async function isFounderCalibrationUser(
 ) {
   const normalizedEmail = normalizeFounderCalibrationEmail(email)
   const participantStatus = await readFounderParticipantStatusSafely(normalizedEmail, prismaClient)
-  if (participantStatus === null) {
-    const envEmails = parseFounderCalibrationEmails(process.env.FOUNDER_CALIBRATION_EMAILS)
-    return envEmails.length > 0 ? envEmails.includes(normalizedEmail) : !DEFAULT_EXCLUDED_EMAILS.includes(normalizedEmail)
-  }
-
-  if (participantStatus.activeMatch) return true
-  if (participantStatus.configuredParticipantCount > 0) return false
-
-  const envEmails = parseFounderCalibrationEmails(process.env.FOUNDER_CALIBRATION_EMAILS)
-  if (envEmails.length > 0) return envEmails.includes(normalizedEmail)
-
-  return !DEFAULT_EXCLUDED_EMAILS.includes(normalizedEmail)
+  if (participantStatus?.configuredParticipantCount) return participantStatus.activeMatch
+  return parseFounderCalibrationEmails(process.env.FOUNDER_CALIBRATION_EMAILS).includes(normalizedEmail)
 }
 
 export function parseFounderCalibrationEmails(value: string | undefined) {

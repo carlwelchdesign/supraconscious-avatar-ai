@@ -48,8 +48,8 @@ const FORBIDDEN_PROPERTY_KEYS = new Set([
   "transcript",
 ])
 
-export async function emitPilotEvent(input: PilotEventInput) {
-  return prisma.pilotEvent.create({
+export async function emitPilotEvent(input: PilotEventInput, client: Pick<typeof prisma, "pilotEvent"> = prisma) {
+  return client.pilotEvent.create({
     data: {
       userId: input.userId ?? null,
       journalEntryId: input.journalEntryId ?? null,

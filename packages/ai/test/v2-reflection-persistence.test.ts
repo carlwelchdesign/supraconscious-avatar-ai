@@ -71,3 +71,44 @@ test("prompt provenance remains queryable across source, dimension, modality, ap
   assert.match(schema, /@@index\(\[approvalState\]\)/)
   assert.match(schema, /@@unique\(\[stableKey, version\]\)/)
 })
+
+test("current feedback and editable choices belong to the reflection and cascade with it", () => {
+  const feedbackModel = schema.match(/model ReflectionSessionFeedback \{([\s\S]+?)\n\}/)?.[1] ?? ""
+  assert.match(feedbackModel, /reflectionSessionId\s+String\s/)
+  assert.match(feedbackModel, /reflectionSession\s+ReflectionSession\s+@relation\(fields: \[reflectionSessionId\], references: \[id\], onDelete: Cascade\)/)
+  assert.match(feedbackModel, /user\s+User\s+@relation\(fields: \[userId\], references: \[id\], onDelete: Cascade\)/)
+  const actionModel = schema.match(/model EmbodimentGateResponse \{([\s\S]+?)\n\}/)?.[1] ?? ""
+  assert.match(actionModel, /journalEntry\s+JournalEntry\?\s+@relation\(fields: \[journalEntryId\], references: \[id\], onDelete: Cascade\)/)
+  assert.match(actionModel, /reflectionSessionId\s+String\?\s+@unique/)
+  assert.match(actionModel, /reflectionSession\s+ReflectionSession\?\s+@relation\(fields: \[reflectionSessionId\], references: \[id\], onDelete: Cascade\)/)
+  const sql = readFileSync(
+    resolve(repoRoot, "packages/db/prisma/migrations/20261215000000_reflection_feedback_choices/migration.sql"),
+    "utf8",
+  )
+  assert.match(sql, /CREATE TABLE "ReflectionSessionFeedback"/)
+  assert.match(sql, /REFERENCES "JournalEntry"\("id"\) ON DELETE CASCADE/)
+  assert.match(sql, /ALTER TABLE "EmbodimentGateResponse" ADD COLUMN\s+"reflectionSessionId" TEXT/)
+  assert.equal((sql.match(/REFERENCES "ReflectionSession"\("id"\) ON DELETE CASCADE/g) ?? []).length, 2)
+  assert.doesNotMatch(sql, /^\s*(?:DROP\s+(?:TABLE|COLUMN)|DELETE|TRUNCATE|UPDATE)\b/im)
+})
+
+test("new corrections are unavailable for grounded, disabled, or incomplete sessions", async () => {
+  const { recordReflectionCorrection } = await import("../src/reflection-persistence.js")
+  for (const state of [
+    { status: "grounded" },
+    { responseMode: "grounding" },
+    { safetySnapshot: { severity: "high" } },
+    { safetySnapshot: { allowReflectiveFlow: false } },
+    { disabledAt: new Date() },
+    { status: "pending" },
+  ]) {
+    const tx = {
+      reflectionSession: {
+        findFirst: async () => ({ id: "s", status: "completed", responseMode: "guide", ...state }),
+      },
+      reflectionCorrection: { create: () => assert.fail("unexpected correction") },
+    }
+    const client = { $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(tx) } as never
+    assert.equal(await recordReflectionCorrection({ userId: "owner", reflectionSessionId: "s", correctionType: "prefer" }, client), null)
+  }
+})

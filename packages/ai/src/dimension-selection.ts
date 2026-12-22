@@ -5,7 +5,7 @@ import {
 } from "./founder-context-registry.js"
 import type { EntryAnalysis, SafetyCheck } from "./schemas.js"
 
-export const DIMENSION_SELECTOR_VERSION = "conservative-dimension-selector-v1"
+export const DIMENSION_SELECTOR_VERSION = "conservative-dimension-selector-v2"
 
 export type DimensionDepth = 1 | 2 | 3
 export type DimensionHandlingPreference = "standard" | "simpler" | "gentler"
@@ -79,6 +79,18 @@ export type DimensionSelectionInput = {
 
 type Candidate = Omit<SelectedDimension, "order">
 
+// The model may use only part of the entry. Keep the selector's limits and
+// order, but show the writer only perspectives supported by the echoed words.
+// The two anchors describe the verbatim excerpt and the writer's own choice.
+export function visibleDimensions(selection: DimensionSelection, mirror: string, safety: SafetyCheck): DimensionSelection {
+  const excerpt = selectDimensions({ text: mirror, safety, handlingPreference: selection.handlingPreference })
+  const selected = selection.selected.flatMap(item => {
+    const evidence = excerpt.selected.find(candidate => candidate.dimension === item.dimension)
+    return evidence ? [{ ...evidence, depth: item.depth }] : []
+  }).map((item, index) => ({ ...item, order: index + 1 }))
+  return { ...selection, selected }
+}
+
 export function selectDimensions(input: DimensionSelectionInput): DimensionSelection {
   const handlingPreference = input.handlingPreference ?? "standard"
   const returningContext = resolveReturningContext(input.returningContext)
@@ -99,7 +111,7 @@ export function selectDimensions(input: DimensionSelectionInput): DimensionSelec
 
   const candidates = new Map<SupraconsciousDimension, Candidate>()
   const suppressed = new Map<SupraconsciousDimension, DimensionSuppressionReasonCode>()
-  const normalized = input.text.toLowerCase()
+  const normalized = input.text.normalize("NFKC").toLowerCase()
   const baseDepth = resolveBaseDepth(input.preferredIntensity, handlingPreference, input.safety)
 
   addCandidate(candidates, "perception", baseDepth, ["current_entry_anchor"], [{ source: "entry", signal: "present_reflection" }])
@@ -219,26 +231,28 @@ function resolveBaseDepth(preferredIntensity: number | undefined, preference: Di
   return 1
 }
 
+// A journal can switch languages mid-sentence. Match words across scripts
+// independently of the UI locale. Chinese does not use spaces between words.
 function hasStorySignal(text: string, analysis?: EntryAnalysis | null) {
-  return /\b(?:meaning|story|believe|assume|interpret|remember|tell myself|must mean)\b/i.test(text)
+  return /(?<![\p{L}\p{M}])(?:meaning|story|believe|assume|interpret|remember|tell myself|must mean|historia|significado|me digo|supongo|histoire|signification|je me dis|je suppose|geschichte|bedeutung|ich sage mir|ich nehme an|ιστορία|νόημα|υποθέτω|λέω στον εαυτό μου)(?![\p{L}\p{M}])|故事|含义|意义|我以为|我告诉自己/u.test(text)
     || Boolean(analysis?.contradictionSignals.length)
 }
 
 function hasProtectionSignal(text: string, analysis?: EntryAnalysis | null) {
-  return /\b(?:afraid|fear|protect|risk|lose|loss|unsafe|avoid|threat|worried|anxious)\b/i.test(text)
+  return /(?<![\p{L}\p{M}])(?:afraid|fear|protect|risk|lose|loss|unsafe|avoid|threat|worried|anxious|miedo|temo|proteger|riesgo|perder|preocupa|peur|crains|protéger|risque|perdre|inquiète|angst|fürchte|schützen|risiko|verlieren|sorge|φόβος|φόβο|φοβάμαι|προστατεύω|κίνδυνος|χάσω|ανησυχώ)(?![\p{L}\p{M}])|害怕|恐惧|担心|保护|风险|失去/u.test(text)
     || Boolean(analysis?.avoidanceSignals.length)
 }
 
 function hasPossibilitySignal(text: string) {
-  return /\b(?:possible|possibility|create|capacity|gift|strength|imagine|could become|want to build)\b/i.test(text)
+  return /(?<![\p{L}\p{M}])(?:possible|possibility|create|capacity|gift|strength|imagine|could become|want to build|posible|posibilidad|imagino|imaginar|crear|capacidad|fortaleza|possibilité|imaginer|créer|capacité|möglichkeit|möglich|vorstellen|stärke|fähigkeit|δυνατότητα|φαντάζομαι|ικανότητα|δύναμη|δημιουργώ)(?![\p{L}\p{M}])|可能性|想象|创造|能力|优势/u.test(text)
 }
 
 function hasIdentitySignal(text: string) {
-  return /\b(?:identity|role|perform|persona|who i am|supposed to be|control|approval|prove myself)\b/i.test(text)
+  return /(?<![\p{L}\p{M}])(?:identity|role|perform|who i am|supposed to be|control|approval|prove myself|identidad|rol|papel|aprobación|identité|rôle|contrôle|approbation|identität|rolle|kontrolle|anerkennung|ταυτότητα|ρόλο[ςυ]?|έλεγχο[ςυ]?|έγκριση)(?![\p{L}\p{M}])|身份|角色|扮演|认可|控制/u.test(text)
 }
 
 function hasEmbodimentSignal(text: string) {
-  return /\b(?:body|breath|breathe|feet|hands|shoulders|chest|walk|stand|sit|practice|act|action|do today)\b/i.test(text)
+  return /(?<![\p{L}\p{M}])(?:body|breath|breathe|feet|hands?|shoulders?|chest|walk|stand|sit|practice|act|action|do today|cuerpo|respiración|respiro|hombros?|manos?|pecho|caminar|acción|corps|respiration|respire|épaules?|mains?|poitrine|marcher|körper|atem|atme|schultern?|hände|brust|handlung|σώμα|αναπνοή|αναπνέω|ώμο[ςιυ]?|ώμους|χέρια|στήθος|δράση)(?![\p{L}\p{M}])|身体|呼吸|肩膀|双手|胸口|散步|行动/u.test(text)
 }
 
 function storyEvidence(analysis?: EntryAnalysis | null): DimensionSelectionEvidenceRef[] {

@@ -1,9 +1,10 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
-import { buildSourceProvenanceMessage, isFounderCalibrationUser } from "@inner-avatar/ai"
+import { buildSourceProvenanceMessage, canRespondToSession, isFounderCalibrationUser, isGroundedSession } from "@inner-avatar/ai"
 import { prisma } from "@inner-avatar/db"
 import { AudioPlayer } from "@/components/voice/AudioPlayer"
+import { choiceLabels } from "@/lib/choice-labels"
 import { formatWebLongDate } from "@/lib/date-format"
 import { readFounderReviewSummary } from "@/lib/founder-review-summary"
 import { requireJournalAccessPageUser } from "@/lib/journal-access"
@@ -33,10 +34,20 @@ export default async function JournalEntryPage({
   const journalMessages = messages.journal
   const sessionMessages = messages.sessionDetail
   const feedbackTypeLabels = sessionMessages.feedbackTypes as Record<string, string>
+  const feedbackQuery = {
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, feedbackType: true, note: true },
+  } as const
+  const latestReviewQuery = {
+    orderBy: { reviewedAt: "desc" },
+    take: 1,
+    select: { label: true, severity: true, metadata: true, reviewedAt: true },
+  } as const
   const [founderCalibrationMode, entry] = await Promise.all([
     isFounderCalibrationUser(user.email),
     prisma.journalEntry.findFirst({
-      where: { id: resolvedParams.entryId, userId: user.id },
+      where: { id: resolvedParams.entryId, userId: user.id, isDraft: false },
       include: {
         avatarResponse: {
           select: {
@@ -49,58 +60,59 @@ export default async function JournalEntryPage({
             closingLine: true,
           },
         },
-      councilSession: {
-        include: {
-          messages: {
-            orderBy: { createdAt: "asc" },
-            select: {
-              id: true,
-              displayName: true,
-              abstained: true,
-              content: true,
+        councilSession: {
+          include: {
+            feedback: feedbackQuery,
+            embodimentGateResponses: {
+              where: { userId: user.id },
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              select: { id: true, text: true },
             },
-          },
-          synthesis: true,
-          feedback: {
-            select: {
-              id: true,
-              feedbackType: true,
-              note: true,
-            },
-          },
-          embodimentGateResponses: { select: { id: true, text: true } },
-          qualityReviews: {
-            orderBy: { reviewedAt: "desc" },
-            take: 1,
-            select: { label: true, severity: true, metadata: true, reviewedAt: true },
-          },
-          generationTraces: {
-            where: { traceType: "retrieval" },
-            orderBy: { createdAt: "asc" },
-            include: {
-              sourceChunk: {
-                select: {
-                  id: true,
-                  sourceDocument: { select: { title: true } },
-                },
+            qualityReviews: latestReviewQuery,
+            generationTraces: {
+              where: { traceType: "retrieval" },
+              orderBy: { createdAt: "asc" },
+              include: {
+                sourceChunk: { select: { id: true, sourceDocument: { select: { title: true } } } },
               },
             },
           },
         },
-      },
-      reflectionSession: {
-        include: {
-          dimensions: { where: { disabledAt: null }, orderBy: { displayOrder: "asc" } },
-          corrections: { where: { disabledAt: null, deletedAt: null }, orderBy: { createdAt: "asc" } },
+        reflectionSession: {
+          include: {
+            choice: { select: { id: true, text: true, userId: true } },
+            feedback: feedbackQuery,
+            qualityReviews: latestReviewQuery,
+            dimensions: { where: { disabledAt: null }, orderBy: { displayOrder: "asc" } },
+            corrections: { where: { userId: user.id, disabledAt: null, deletedAt: null }, orderBy: { createdAt: "asc" } },
+          },
         },
-      },
       },
     }),
   ])
 
-  if (!entry) notFound()
+  if (!entry || (entry.councilSession && entry.councilSession.userId !== user.id)
+    || (entry.reflectionSession && entry.reflectionSession.userId !== user.id)) notFound()
 
-  const dateLabel = formatWebLongDate(entry.createdAt)
+  const reflectionSession = entry.reflectionSession
+  const session = entry.councilSession ?? reflectionSession
+  const isGrounding = isGroundedSession(entry.councilSession) || isGroundedSession(reflectionSession)
+  const canRespond = canRespondToSession(session) && (!reflectionSession || canRespondToSession(reflectionSession))
+  const choice = reflectionSession?.choice
+  const savedActions = entry.councilSession?.embodimentGateResponses
+    ?? (choice?.userId === user.id ? [{ id: choice.id, text: choice.text }] : [])
+  const actionLabels = {
+    ...choiceLabels[currentLanguage],
+    question: journalMessages.embodimentQuestion,
+    placeholder: journalMessages.embodimentPlaceholder,
+    save: journalMessages.crossGate,
+    saved: journalMessages.gateCrossed,
+    error: journalMessages.saveShiftError,
+    saving: messages.common.saving,
+    cancel: sessionMessages.correctionActions.cancel,
+    confirm: sessionMessages.delete.armed,
+  }
+  const dateLabel = formatWebLongDate(entry.createdAt, currentLanguage)
   const r = entry.avatarResponse
   const speakText = r ? buildSpeakText(r) : ""
   const voicePrefs = {
@@ -128,9 +140,9 @@ export default async function JournalEntryPage({
     })
   const sourceMode = entry.councilSession?.sourceMode ?? "none"
   const sourceMessage = buildSourceProvenanceMessage(sourceMode)
-  const latestCalibrationReview = entry.councilSession?.qualityReviews[0]
-  const hasCalibrationFeedback = (entry.councilSession?.feedback.length ?? 0) > 0
-  const hasCalibrationFeedbackNote = Boolean(entry.councilSession?.feedback.some((feedback) => feedback.note?.trim()))
+  const latestCalibrationReview = session?.qualityReviews[0]
+  const hasCalibrationFeedback = (session?.feedback.length ?? 0) > 0
+  const hasCalibrationFeedbackNote = Boolean(session?.feedback.some((feedback) => feedback.note?.trim()))
   const calibrationStatus = latestCalibrationReview
     ? describeCalibrationStatus(latestCalibrationReview.label, latestCalibrationReview.severity, sessionMessages)
     : hasCalibrationFeedback
@@ -152,11 +164,9 @@ export default async function JournalEntryPage({
     : null
   const feedbackMessage = readFeedbackMessage(query.feedback, sessionMessages)
   const correctionLabels = sessionMessages.correctionActions
-  const reflectionSession = entry.reflectionSession
-  const isGrounding = reflectionSession?.responseMode === "grounding" || reflectionSession?.status === "grounded"
 
   return (
-    <div className="mx-auto flex max-w-[78rem] flex-col gap-8">
+    <div className="mx-auto flex max-w-[78rem] flex-col gap-8 pb-24 xl:pb-0">
 
       {/* Back nav */}
       <Link
@@ -176,7 +186,7 @@ export default async function JournalEntryPage({
           {sessionMessages.reflectionTitle}
         </h1>
         <div className="mt-5 h-0.5 w-16 bg-[var(--action-primary)]" aria-hidden="true" />
-        <p className="mt-4 text-[15px] text-[var(--text-secondary)]">{sessionMessages.guideWordsTitle}</p>
+        <p className="mt-4 text-[15px] text-[var(--text-secondary)]">{isGrounding ? sessionMessages.groundingTitle : sessionMessages.guideWordsTitle}</p>
       </div>
 
       {feedbackMessage && (
@@ -212,7 +222,7 @@ export default async function JournalEntryPage({
               {isGrounding ? sessionMessages.groundingEyebrow : sessionMessages.councilReflection}
             </p>
             <p className="font-display text-[18px] font-light text-[var(--cream)]">
-              Supraconscious Guide · consistent voice
+              {journalMessages.supraconsciousGuide}
             </p>
           </div>
 
@@ -255,7 +265,7 @@ export default async function JournalEntryPage({
                 }}
               >
                 <p className="text-[13px] font-medium tracking-[0.06em] uppercase text-[var(--clay-light)] mb-2">
-                  {sessionMessages.reflectOnThis}
+                  {isGrounding ? sessionMessages.groundingEyebrow : sessionMessages.reflectOnThis}
                 </p>
                 <p className="font-display italic text-[16px] font-light leading-[1.7] text-[var(--cream)]/80">
                   {r.socraticQuestion}
@@ -269,7 +279,7 @@ export default async function JournalEntryPage({
                 style={{ background: "rgba(255,255,255,0.05)" }}
               >
                 <p className="text-[13px] font-medium tracking-[0.06em] uppercase text-[var(--clay-light)] mb-2">
-                  {sessionMessages.integrationStep}
+                  {isGrounding ? journalMessages.urgentSupportResources : sessionMessages.integrationStep}
                 </p>
                 <p className="text-[14px] font-light leading-[1.7] text-[var(--cream)]/75">
                   {r.integrationStep}
@@ -283,7 +293,13 @@ export default async function JournalEntryPage({
               </p>
             )}
 
-            {speakText && (
+            {isGrounding && (
+              <Link href="/safety#immediate-help" hrefLang="en" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--text-primary)] underline underline-offset-4">
+                {journalMessages.urgentSupportResources}
+              </Link>
+            )}
+
+            {!isGrounding && speakText && (
               <div
                 className="pt-3 border-t"
                 style={{ borderColor: "rgba(255,255,255,0.08)" }}
@@ -298,8 +314,8 @@ export default async function JournalEntryPage({
             )}
           </div>
           </div>
-          {reflectionSession && (
-            <div className="mt-5 border-t border-[var(--border-subtle)] pt-5">
+          {reflectionSession && canRespond && (
+            <div id={reflectionSession.dimensions.length ? undefined : "reflection-corrections"} className="scroll-mt-28 mt-5 border-t border-[var(--border-subtle)] pt-5">
               <CorrectionActions
                 reflectionSessionId={reflectionSession.id}
                 initialCorrections={reflectionSession.corrections.filter((correction) => !correction.dimension)}
@@ -319,7 +335,7 @@ export default async function JournalEntryPage({
         </div>
       )}
 
-      {reflectionSession && reflectionSession.dimensions.length > 0 && !isGrounding && (
+      {reflectionSession && reflectionSession.dimensions.length > 0 && canRespond && (
         <EvidenceBlock id="reflection-corrections" eyebrow={sessionMessages.dimensionsEyebrow} title={sessionMessages.dimensionsTitle} tone="guide">
           <p>{sessionMessages.dimensionsHelp}</p>
           <div className="mt-5 grid overflow-hidden rounded-xl border border-[var(--border-subtle)] sm:grid-cols-2 xl:grid-cols-4">
@@ -346,21 +362,61 @@ export default async function JournalEntryPage({
         </EvidenceBlock>
       )}
 
-      {entry.councilSession && (
+      {entry.councilSession && !isGrounding && (
+        <EvidenceBlock eyebrow={sessionMessages.sourceGrounding} title={sessionMessages.sourceTitle} tone="source">
+          <ProvenanceLine mode={sourceMode} modeLabel={sessionMessages.sourceModeLabel} message={sourceMessage} />
+          {selectedSources.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {selectedSources.map((source) => (
+                <div key={source.id} className="rounded-xl border px-4 py-3" style={{ borderColor: "rgba(43,27,53,0.06)" }}>
+                  <p className="text-[12px] font-medium text-[var(--primary)]">
+                    {source.rank ? `${source.rank}. ` : ""}{source.title}
+                  </p>
+                  {source.matchedTerms.length > 0 && (
+                    <p className="mt-1 text-[11px] font-light text-[var(--plum-soft)]/70">
+                      {sessionMessages.matchedTerms.replace("{terms}", source.matchedTerms.slice(0, 4).join(", "))}
+                    </p>
+                  )}
+                  {source.displayExcerpt && (
+                    <p className="mt-2 text-[12px] font-light italic leading-relaxed text-[var(--plum-soft)]">
+                      {source.displayExcerpt}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </EvidenceBlock>
+      )}
+
+      {session && canRespond && (
+        <EvidenceBlock id="carry-forward" eyebrow={sessionMessages.memberActionEyebrow} title={sessionMessages.memberActionTitle} tone="action">
+          <MemberActionEditor
+            key={entry.councilSession && savedActions[0] ? savedActions[0].id : session.id}
+            councilSessionId={session.id}
+            initialAction={savedActions[0] ?? null}
+            labels={actionLabels}
+          />
+          {savedActions.slice(1).map((action) => (
+            <div key={action.id} className="mt-4 border-t border-[var(--border-subtle)] pt-4">
+              <MemberActionEditor councilSessionId={session.id} initialAction={action} labels={actionLabels} />
+            </div>
+          ))}
+        </EvidenceBlock>
+      )}
+
+      {session && canRespond && (
         <div
-          className="order-[7] rounded-2xl border p-7"
+          className="rounded-2xl border p-7"
           style={{
             background: "var(--pearl)",
             borderColor: "rgba(43,27,53,0.07)",
           }}
         >
           <p className="text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--clay)] mb-3">
-            {founderCalibrationMode ? sessionMessages.calibrationStatus : sessionMessages.sessionStatus}
+            {founderCalibrationMode ? sessionMessages.calibrationStatus : journalMessages.sessionFeedback}
           </p>
           <div className="rounded-xl border px-4 py-3" style={{ borderColor: "rgba(43,27,53,0.06)" }}>
-            <p className="mt-1 text-[12px] font-light text-[var(--plum-soft)]">
-              {entry.councilSession.embodimentGateResponses.length > 0 ? sessionMessages.gateSaved : sessionMessages.gateNotSaved} · {entry.councilSession.feedback.length > 0 ? sessionMessages.feedbackReceived : sessionMessages.feedbackNeeded}
-            </p>
             {founderCalibrationMode && (
               <p className="mt-1 text-[12px] font-light text-[var(--plum-soft)]">
                 {sessionMessages.calibrationPrefix.replace("{status}", calibrationStatus)}
@@ -390,9 +446,9 @@ export default async function JournalEntryPage({
                 {sessionMessages.feedbackPrompt}
               </p>
             )}
-            {entry.councilSession.feedback.length > 0 && (
+            {session.feedback.length > 0 && (
               <div className="mt-3 space-y-2">
-                {entry.councilSession.feedback.map((feedback) => {
+                {session.feedback.map((feedback) => {
                   const note = feedback.note?.trim()
                   return (
                     <div key={feedback.id} className="rounded-xl border px-3 py-2 text-[11px] font-light leading-relaxed text-[var(--plum-soft)]" style={{ borderColor: "rgba(43,27,53,0.06)" }}>
@@ -411,11 +467,13 @@ export default async function JournalEntryPage({
               </div>
             )}
             <SavedSessionFeedbackForm
+              key={session.feedback[0]?.id ?? session.id}
               action={submitSavedSessionFeedbackAction}
-              councilSessionId={entry.councilSession.id}
+              councilSessionId={session.id}
               founderCalibrationMode={founderCalibrationMode}
               labels={{
                 ...sessionMessages.feedbackForm,
+                saving: messages.common.saving,
                 feedbackTypes: feedbackTypeLabels,
               }}
             />
@@ -423,55 +481,23 @@ export default async function JournalEntryPage({
         </div>
       )}
 
-      {entry.councilSession && (
-        <EvidenceBlock eyebrow={sessionMessages.sourceGrounding} title={sessionMessages.sourceTitle} tone="source" className="order-[5]">
-          <ProvenanceLine mode={sourceMode} modeLabel={sessionMessages.sourceModeLabel} message={sourceMessage} />
-          {selectedSources.length > 0 && (
-            <div className="mt-4 space-y-2">
-              {selectedSources.map((source) => (
-                <div key={source.id} className="rounded-xl border px-4 py-3" style={{ borderColor: "rgba(43,27,53,0.06)" }}>
-                  <p className="text-[12px] font-medium text-[var(--primary)]">
-                    {source.rank ? `${source.rank}. ` : ""}{source.title}
-                  </p>
-                  {source.matchedTerms.length > 0 && (
-                    <p className="mt-1 text-[11px] font-light text-[var(--plum-soft)]/70">
-                      {sessionMessages.matchedTerms.replace("{terms}", source.matchedTerms.slice(0, 4).join(", "))}
-                    </p>
-                  )}
-                  {source.displayExcerpt && (
-                    <p className="mt-2 text-[12px] font-light italic leading-relaxed text-[var(--plum-soft)]">
-                      {source.displayExcerpt}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </EvidenceBlock>
+      {session && !canRespond && (savedActions.length > 0 || Boolean(reflectionSession?.corrections.length)) && (
+        <details>
+          <summary className="cursor-pointer text-sm">{sessionMessages.memberWordsEyebrow}</summary>
+          {savedActions.map((action) => (
+            <MemberActionEditor key={action.id} councilSessionId={session.id} initialAction={action} labels={actionLabels} removalOnly />
+          ))}
+          {reflectionSession?.corrections.map((correction) => (
+            <CorrectionActions key={correction.id} reflectionSessionId={reflectionSession.id} initialCorrections={[correction]} labels={correctionLabels} restoreOnly />
+          ))}
+        </details>
       )}
 
-      {entry.councilSession && (
-        <EvidenceBlock id="carry-forward" eyebrow={sessionMessages.memberActionEyebrow} title={sessionMessages.memberActionTitle} tone="action" className="order-[6]">
-          <MemberActionEditor
-            councilSessionId={entry.councilSession.id}
-            initialActions={entry.councilSession.embodimentGateResponses}
-            labels={{
-              question: journalMessages.embodimentQuestion,
-              help: journalMessages.embodimentHelp,
-              placeholder: journalMessages.embodimentPlaceholder,
-              save: journalMessages.crossGate,
-              saved: journalMessages.gateCrossed,
-              error: journalMessages.saveShiftError,
-            }}
-          />
-        </EvidenceBlock>
-      )}
-
-      <div className="order-[8] border-t border-[var(--border-subtle)] pt-6">
+      <div className="border-t border-[var(--border-subtle)] pt-6">
         <DeleteJournalEntryForm action={deleteJournalEntryAction} journalEntryId={entry.id} labels={sessionMessages.delete} />
       </div>
 
-      {reflectionSession && !isGrounding ? (
+      {reflectionSession && canRespond ? (
         <nav
           aria-label={sessionMessages.memberActionTitle}
           className="fixed inset-x-0 bottom-0 z-40 flex gap-3 border-t border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--canvas)_94%,transparent)] px-4 pt-3 backdrop-blur-xl xl:hidden"

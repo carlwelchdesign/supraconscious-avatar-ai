@@ -1,5 +1,11 @@
 {
   "common": {
+    "policyLinks": {
+      "navigation": "Políticas públicas",
+      "privacy": "Privacidad",
+      "terms": "Términos",
+      "safety": "Seguridad"
+    },
     "begin": "Comenzar",
     "openJournal": "Abrir diario",
     "startReflection": "Iniciar tu primera reflexión",
@@ -262,6 +268,7 @@
     "deleteMissing": "Esa entrada del diario ya no está disponible en esta cuenta."
   },
   "journal": {
+    "urgentSupportResources": "Encontrar recursos de ayuda urgente",
     "eyebrow": "Diario",
     "title": "¿Qué está presente hoy?",
     "helper": "Escribe una entrada honesta. La Guía puede reflejar patrones, tensiones y un siguiente paso con base.",
@@ -284,7 +291,7 @@
     "responseLanguage": "Idioma de respuesta",
     "changeInSettings": "Cambiar en ajustes",
     "gentlerHandling": "Trato más suave",
-    "gentlerHandlingHelp": "Más cuidado y un ritmo más lento.",
+    "gentlerHandlingHelp": "Una reflexión más breve, con espacio para hacer una pausa y sin ejercicio.",
     "patternMemory": "Memoria de patrones",
     "on": "Activada",
     "off": "Desactivada",
@@ -293,12 +300,18 @@
     "livingFieldHelp": "Movimiento ambiental, nunca una lectura emocional.",
     "retry": "Intentar de nuevo",
     "journalErrorPermission": "Esta cuenta no tiene permiso para iniciar una reflexión. Revisa la incorporación y el consentimiento antes de intentarlo de nuevo.",
-    "draftStates": { "empty": "Borrador privado · aún no guardado", "dirty": "Cambios pendientes de guardar", "saving": "Guardando de forma privada…", "saved": "Guardado de forma privada", "offline": "Sin conexión · los cambios siguen en esta pestaña", "error": "Borrador no guardado · mantén esta pestaña abierta" },
+    "entryTooLong": "Acorta la entrada a 20.000 caracteres o menos para la reflexión. La ayuda urgente sigue disponible.",
+    "draftUnavailable": "Este borrador se completó o se descartó en otro lugar. Copia los cambios que quieras conservar antes de volver a cargar.",
+    "discardDraft": "Descartar borrador",
+    "discardConfirm": "¿Descartar este borrador y vaciar el editor? No se puede deshacer.",
+    "discardFailed": "No se pudo descartar el borrador. Vuelve a intentarlo cuando tengas conexión.",
+    "offlineSupport": "Sin conexión. En caso de peligro inmediato, contacta ahora con los servicios de emergencia locales.",
+    "draftStates": { "retained": "Editor vacío · el borrador anterior sigue guardado", "empty": "Borrador privado · aún no guardado", "dirty": "Cambios pendientes de guardar", "saving": "Guardando de forma privada…", "saved": "Guardado de forma privada", "offline": "Sin conexión · los cambios siguen en esta pestaña", "error": "Borrador no guardado · mantén esta pestaña abierta" },
     "reflect": "Reflexionar",
     "reflecting": "Reflexionando…",
     "mirrorFormingStatus": "La Guía está reflexionando…",
     "mirrorFormingSupport": "Quédate con lo que escribiste mientras tu reflexión toma forma.",
-    "addMoreContext": "Añade un poco más de contexto para que la Guía pueda reflejar sin adivinar.",
+    "addMoreContext": "Para una reflexión, escribe al menos 20 caracteres. Puedes acceder a la ayuda urgente en cualquier momento.",
     "addRealContext": "Añade una o dos frases de tu situación real antes de reflexionar. El prompt prellenado es solo un punto de partida.",
     "guideResponse": "Respuesta del guía",
     "stageLine": "{name} · Etapa {stage}",
@@ -322,7 +335,7 @@
     "lightSignal": "Señal ligera",
     "dimensionRationaleEyebrow": "Detalles de la reflexión",
     "dimensionRationaleTitle": "Dimensiones elegidas para esta reflexión ({count})",
-    "dimensionRationaleHelp": "El Guía usó estas perspectivas tentativas para esta reflexión. Son facetas iguales, no una puntuación ni una secuencia, y puedes corregir lo que no encaje.",
+    "dimensionRationaleHelp": "Se seleccionaron estas perspectivas para esta entrada. Todas tienen el mismo peso. Puedes corregir lo que no encaje.",
     "dimensionSelectionContext": "Solo se muestran las dimensiones que podrían encajar con esta entrada. Las demás siguen igualmente disponibles; no se fallaron ni se omitieron.",
     "dimensionSelectedLabel": "Elegida para esta reflexión",
     "dimensionFocusLabel": "Enfoque",

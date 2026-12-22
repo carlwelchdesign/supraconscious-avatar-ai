@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -12,6 +13,7 @@ import '../l10n/app_localizations.dart';
 import 'local_language_controller.dart';
 import 'mobile_api.dart';
 import 'session_controller.dart';
+import 'support.dart';
 
 enum _AuthMode { login, register }
 
@@ -28,7 +30,7 @@ class InnerCouncilMobileApp extends ConsumerWidget {
         ? session!.language.current
         : localLanguage.code;
     return MaterialApp(
-      key: ValueKey(localeLanguageCode),
+      key: ValueKey((localeLanguageCode, session?.user?.email)),
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       builder: (context, child) => MediaQuery.withClampedTextScaling(
@@ -125,7 +127,13 @@ class _MobileRootState extends ConsumerState<MobileRoot> {
     final session = ref.watch(sessionControllerProvider);
     return session.when(
       loading: () => const _FoundationFrame(
-        child: Center(child: CircularProgressIndicator()),
+        child: Column(
+          children: [
+            UrgentHelpButton(),
+            SizedBox(height: 28),
+            CircularProgressIndicator(),
+          ],
+        ),
       ),
       error: (error, _) => AuthScreen(
         initialRegister: _authMode == _AuthMode.register,
@@ -196,7 +204,13 @@ class LandingScreen extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: _LanguageSelector(language: language, compact: true),
           ),
-          const SizedBox(height: 56),
+          const SizedBox(
+            height: 56,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: UrgentHelpButton(),
+            ),
+          ),
           const _LandingHero(),
           const SizedBox(height: 28),
           FilledButton(
@@ -233,7 +247,9 @@ class LandingScreen extends StatelessWidget {
             child: Text(l10n.landingFinalCta),
           ),
           const SizedBox(height: 16),
-          _EnvironmentPill(apiBaseUrl: apiBaseUrl),
+          const PolicyLinks(),
+          if (kDebugMode)
+            Text(l10n.apiLabel(apiBaseUrl), textAlign: TextAlign.center),
         ],
       ),
     );
@@ -430,13 +446,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(Icons.arrow_back),
-              label: Text(l10n.landingBack),
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back),
+                label: Text(l10n.landingBack),
+              ),
+              const UrgentHelpButton(),
+            ],
           ),
           Align(
             alignment: Alignment.centerRight,
@@ -444,7 +463,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
           const SizedBox(height: 34),
           const _BrandHeader(),
-          const SizedBox(height: 28),
+          const SizedBox(height: 12),
+          const PolicyLinks(),
+          const SizedBox(height: 16),
           if (_register)
             TextField(
               controller: _name,
@@ -502,7 +523,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
           ),
           const SizedBox(height: 40),
-          _EnvironmentPill(apiBaseUrl: apiBaseUrl),
         ],
       ),
     );
@@ -603,7 +623,8 @@ class _PasskeyMfaScreenState extends ConsumerState<PasskeyMfaScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 88),
+          const UrgentHelpButton(),
+          const SizedBox(height: 40),
           const Icon(Icons.security, size: 64, color: Color(0xFF82D7C4)),
           const SizedBox(height: 24),
           Text(
@@ -684,41 +705,73 @@ class ConsentScreen extends ConsumerStatefulWidget {
 }
 
 class _ConsentScreenState extends ConsumerState<ConsentScreen> {
-  bool _patternMemoryGranted = false;
+  final Set<String> _granted = {};
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final required = widget.consent.items.where((item) => item.required);
+    final ready =
+        required.isNotEmpty &&
+        required.every((item) => _granted.contains(item.type));
     return _FoundationFrame(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 80),
+          const UrgentHelpButton(),
+          const SizedBox(height: 12),
           const _BrandHeader(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          Text(l10n.consentRequired),
+          const PolicyLinks(),
           for (final item in widget.consent.items)
             CheckboxListTile(
-              value:
-                  item.required ||
-                  (item.type == 'pattern_memory'
-                      ? _patternMemoryGranted
-                      : item.granted),
-              onChanged: item.required
-                  ? null
-                  : (value) {
-                      setState(() => _patternMemoryGranted = value ?? false);
-                    },
-              title: Text(item.label),
+              key: ValueKey(item.type),
+              value: _granted.contains(item.type),
+              onChanged: (value) => setState(() {
+                if (value == true) {
+                  _granted.add(item.type);
+                } else {
+                  _granted.remove(item.type);
+                }
+              }),
+              title: Text(switch (item.type) {
+                'privacy_terms' => l10n.consentPrivacyTerms,
+                'ai_processing' => l10n.consentAiProcessing,
+                'pilot_participation' => l10n.consentPilotParticipation,
+                'safety_limits' => l10n.consentSafetyLimits,
+                'pattern_memory' => l10n.consentPatternMemory,
+                _ => item.label,
+              }),
+              subtitle: Text(
+                item.required ? l10n.requiredLabel : l10n.optionalLabel,
+              ),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
             ),
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: () {
-              ref
-                  .read(sessionControllerProvider.notifier)
-                  .acceptConsent(patternMemoryGranted: _patternMemoryGranted);
-            },
-            child: Text(AppLocalizations.of(context).continueLabel),
+            onPressed: !ready
+                ? null
+                : () {
+                    ref
+                        .read(sessionControllerProvider.notifier)
+                        .acceptConsent(
+                          consentVersion: widget.consent.version,
+                          requiredConsents: required
+                              .map((item) => item.type)
+                              .toList(),
+                          patternMemoryGranted: _granted.contains(
+                            'pattern_memory',
+                          ),
+                        );
+                  },
+            child: Text(l10n.continueLabel),
+          ),
+          TextButton(
+            onPressed: () =>
+                ref.read(sessionControllerProvider.notifier).logout(),
+            child: Text(l10n.signOut),
           ),
           const SizedBox(height: 40),
         ],
@@ -738,6 +791,7 @@ class ProductShell extends ConsumerStatefulWidget {
 
 class _ProductShellState extends ConsumerState<ProductShell> {
   int _index = 0;
+  bool _journalOpened = false;
 
   @override
   Widget build(BuildContext context) {
@@ -745,15 +799,17 @@ class _ProductShellState extends ConsumerState<ProductShell> {
     final tabs = [
       DashboardTab(session: widget.session),
       JournalTab(session: widget.session),
-      const SavedSessionsTab(),
-      const PatternsTab(),
-      const GuideTab(),
+      SavedSessionsTab(session: widget.session),
+      PatternsTab(session: widget.session),
+      GuideTab(session: widget.session),
       SettingsTab(session: widget.session),
     ];
     return Scaffold(
       appBar: AppBar(
         title: Text(
           l10n.appTitle.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w500,
@@ -761,6 +817,7 @@ class _ProductShellState extends ConsumerState<ProductShell> {
           ),
         ),
         actions: [
+          const UrgentHelpButton(),
           IconButton(
             tooltip: l10n.signOut,
             onPressed: () =>
@@ -793,12 +850,26 @@ class _ProductShellState extends ConsumerState<ProductShell> {
               ),
             ),
           ),
-          SafeArea(child: tabs[_index]),
+          if (_index != 1) SafeArea(child: tabs[_index]),
+          // Keep an in-progress edit and its pending write alive on tab changes.
+          if (_journalOpened)
+            Offstage(
+              key: const ValueKey('journal-tab'),
+              offstage: _index != 1,
+              child: TickerMode(
+                enabled: _index == 1,
+                child: SafeArea(child: tabs[1]),
+              ),
+            ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
+        onDestinationSelected: (value) => setState(() {
+          if (_index != value) FocusManager.instance.primaryFocus?.unfocus();
+          _index = value;
+          if (value == 1) _journalOpened = true;
+        }),
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.dashboard_outlined),
@@ -844,7 +915,7 @@ class DashboardTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final dashboard = ref.watch(dashboardProvider);
+    final dashboard = ref.watch(dashboardProvider(session));
     return _AsyncList(
       value: dashboard,
       onRefresh: () => ref.invalidate(dashboardProvider),
@@ -900,14 +971,17 @@ class _JournalTabState extends ConsumerState<JournalTab> {
   bool _submitting = false;
   bool _gentlerHandling = false;
   bool _livingField = true;
-  bool _draftSaving = false;
+  Future<void>? _pendingWrite;
+  bool _discarding = false;
+  bool _writeFailed = false;
+  bool get _draftSaving => _pendingWrite != null;
   bool _editorChanged = false;
   String? _draftId;
   bool _draftSaved = false;
   Timer? _draftTimer;
 
   AutoDisposeFutureProvider<MobileJournalPrompt> get _journalPrompt =>
-      journalPromptProvider(widget.session.user?.email);
+      journalPromptProvider(widget.session);
 
   @override
   void initState() {
@@ -936,8 +1010,24 @@ class _JournalTabState extends ConsumerState<JournalTab> {
     final l10n = AppLocalizations.of(context);
     final prompt = ref.watch(_journalPrompt);
     final wordCount = _wordCount(_journal.text);
-    final needsMoreContext =
-        _journal.text.trim().isNotEmpty && _journal.text.trim().length < 20;
+    if (_result?.requiresGrounding == true) {
+      return ListView(
+        key: const ValueKey('support-only'),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const UrgentHelpPanel(),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () => setState(() {
+              _result = null;
+              _journal.clear();
+              _draftSaved = false;
+            }),
+            child: Text(l10n.returnToJournal),
+          ),
+        ],
+      );
+    }
 
     return Stack(
       children: [
@@ -963,7 +1053,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
             const SizedBox(height: 16),
             TextField(
               controller: _journal,
-              readOnly: _submitting,
+              readOnly: _submitting || _discarding,
               onChanged: _handleJournalChanged,
               minLines: 8,
               maxLines: 14,
@@ -979,16 +1069,24 @@ class _JournalTabState extends ConsumerState<JournalTab> {
               '${l10n.wordCount(wordCount)} · ${_draftSaving ? l10n.draftSaving : (_draftSaved ? l10n.draftSaved : l10n.privacyBody)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (needsMoreContext) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.journalHelper,
-                style: Theme.of(context).textTheme.bodySmall,
+            if (_draftId != null && _journal.text.trim().isEmpty)
+              Text(l10n.draftStillSaved),
+            if (_draftId != null ||
+                _draftSaving ||
+                (_result == null && _journal.text.trim().isNotEmpty))
+              TextButton(
+                onPressed: _submitting || _discarding ? null : _discardDraft,
+                child: Text(l10n.discardDraft),
               ),
-            ],
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _submitting || _draftSaving ? null : _submitJournal,
+              onPressed:
+                  _submitting ||
+                      _discarding ||
+                      _draftSaving ||
+                      _journal.text.trim().isEmpty
+                  ? null
+                  : _submitJournal,
               icon: const Icon(Icons.auto_awesome),
               label: Text(
                 _submitting
@@ -996,6 +1094,10 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                     : (_reflectionUnavailable ? l10n.retry : l10n.askCouncil),
               ),
             ),
+            if (_result != null) ...[
+              const SizedBox(height: 20),
+              _CouncilResultCard(result: _result!),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(
@@ -1046,10 +1148,6 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                 ),
               ),
             ),
-            if (_result != null) ...[
-              const SizedBox(height: 24),
-              _CouncilResultCard(result: _result!),
-            ],
           ],
         ),
       ],
@@ -1061,6 +1159,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
       _editorChanged = true;
       _draftSaved = false;
       _error = null;
+      _result = null;
       _reflectionUnavailable = false;
     });
     _draftTimer?.cancel();
@@ -1068,32 +1167,92 @@ class _JournalTabState extends ConsumerState<JournalTab> {
     _draftTimer = Timer(const Duration(milliseconds: 900), _saveDraft);
   }
 
-  Future<void> _saveDraft() async {
+  void _saveDraft() {
+    if (_draftSaving ||
+        _submitting ||
+        _discarding ||
+        _journal.text.trim().isEmpty) {
+      return;
+    }
+    setState(() {
+      _pendingWrite = _writeDraft();
+    });
+  }
+
+  Future<void> _writeDraft() async {
     final text = _journal.text.trim();
-    if (text.isEmpty || _draftSaving || _submitting) return;
-    setState(() => _draftSaving = true);
     try {
       final draftId = await ref
           .read(apiClientProvider)
           .saveJournalDraft(text, draftId: _draftId);
       if (!mounted) return;
-      setState(() {
-        _draftId = draftId;
-        _draftSaving = false;
-        _draftSaved = true;
-      });
+      _draftId = draftId;
+      _draftSaved = _journal.text.trim() == text;
+      if (_writeFailed) _error = null;
+      _writeFailed = false;
     } catch (_) {
+      if (mounted) {
+        _writeFailed = true;
+        _error = AppLocalizations.of(context).saveError;
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _pendingWrite = null);
+        // An edit may have outlived its debounce while a slow PUT was in flight.
+        if (!_discarding &&
+            !_submitting &&
+            _journal.text.trim() != text &&
+            _draftTimer?.isActive != true) {
+          _saveDraft();
+        }
+      }
+    }
+  }
+
+  Future<void> _discardDraft() async {
+    final l10n = AppLocalizations.of(context);
+    if (!await _confirmRemoval(
+          context,
+          l10n.discardDraftPrompt,
+          l10n.discardDraft,
+        ) ||
+        !mounted) {
+      return;
+    }
+    _draftTimer?.cancel();
+    setState(() => _discarding = true);
+    try {
+      await _pendingWrite;
+      if (!mounted) return;
+      final id = _draftId;
+      if (id != null) {
+        await ref.read(apiClientProvider).discardJournalDraft(id);
+      } else if (_writeFailed) {
+        // A failed PUT may have reached the server. Keep the text for retry.
+        setState(() => _error = l10n.discardFailed);
+        return;
+      }
       if (!mounted) return;
       setState(() {
-        _draftSaving = false;
-        _error = AppLocalizations.of(context).saveError;
+        _journal.clear();
+        _writeFailed = false;
+        _draftId = null;
+        _editorChanged = true;
+        _draftSaved = false;
+        _error = null;
+        _reflectionUnavailable = false;
       });
+      ref.invalidate(_journalPrompt);
+    } catch (_) {
+      if (mounted) setState(() => _error = l10n.discardFailed);
+    } finally {
+      if (mounted) setState(() => _discarding = false);
     }
   }
 
   Future<void> _submitJournal() async {
     final text = _journal.text.trim();
-    if (text.isEmpty || _draftSaving || _submitting) return;
+    if (text.isEmpty || _draftSaving || _submitting || _discarding) return;
     _draftTimer?.cancel();
     setState(() {
       _editorChanged = true;
@@ -1117,6 +1276,8 @@ class _JournalTabState extends ConsumerState<JournalTab> {
       ref.invalidate(_journalPrompt);
       setState(() {
         _draftId = null;
+        _draftSaved = false;
+        _writeFailed = false;
         _result = result;
       });
     } on MobileApiException catch (error) {
@@ -1130,6 +1291,16 @@ class _JournalTabState extends ConsumerState<JournalTab> {
           _draftSaved = true;
           _reflectionUnavailable = true;
           _error = error.message;
+        } else if (error.code == 'draft_unavailable') {
+          _error = error.message;
+        } else if (error.code == 'reflection_too_long' ||
+            error.code == 'reflection_too_short') {
+          _error = error.code == 'reflection_too_short'
+              ? l10n.addMoreContext
+              : error.message;
+          if (!_draftSaved) {
+            _draftTimer = Timer(const Duration(milliseconds: 900), _saveDraft);
+          }
         } else {
           _error = l10n.saveError;
         }
@@ -1338,11 +1509,13 @@ String? _thresholdTranslationKey(MobileThresholdPrompt threshold) {
 }
 
 class SavedSessionsTab extends ConsumerWidget {
-  const SavedSessionsTab({super.key});
+  const SavedSessionsTab({required this.session, super.key});
+
+  final MobileSession session;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sessions = ref.watch(savedSessionsProvider);
+    final sessions = ref.watch(savedSessionsProvider(session));
     return _AsyncList(
       value: sessions,
       onRefresh: () => ref.invalidate(savedSessionsProvider),
@@ -1376,9 +1549,14 @@ class SavedSessionsTab extends ConsumerWidget {
 }
 
 class SavedSessionDetailScreen extends ConsumerStatefulWidget {
-  const SavedSessionDetailScreen({required this.sessionId, super.key});
+  const SavedSessionDetailScreen({
+    required this.sessionId,
+    this.openChoice = false,
+    super.key,
+  });
 
   final String sessionId;
+  final bool openChoice;
 
   @override
   ConsumerState<SavedSessionDetailScreen> createState() =>
@@ -1398,8 +1576,16 @@ class _SavedSessionDetailScreenState
     _future = _load();
   }
 
-  Future<MobileSavedSessionDetail> _load() {
-    return ref.read(apiClientProvider).getSavedSession(widget.sessionId);
+  Future<MobileSavedSessionDetail> _load() async {
+    final session = await ref
+        .read(apiClientProvider)
+        .getSavedSession(widget.sessionId);
+    if (mounted && widget.openChoice && session.canReflect) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollTo(_actionKey);
+      });
+    }
+    return session;
   }
 
   @override
@@ -1409,147 +1595,174 @@ class _SavedSessionDetailScreenState
   }
 
   void _refresh() {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
     ref.invalidate(savedSessionsProvider);
     ref.invalidate(dashboardProvider);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context).savedReflectionTitle),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Color(0xFF080C18),
-            border: Border(top: BorderSide(color: Color(0xFF34303B))),
+    return FutureBuilder<MobileSavedSessionDetail>(
+      future: _future,
+      builder: (context, snapshot) {
+        final session = snapshot.connectionState == ConnectionState.done
+            ? snapshot.data
+            : null;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              AppLocalizations.of(context).savedReflectionTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: const [UrgentHelpButton()],
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _scrollTo(_correctionKey),
-                    child: Text(AppLocalizations.of(context).correctThis),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => _scrollTo(_actionKey),
-                    child: Text(
-                      AppLocalizations.of(context).reviewCarryForward,
-                      textAlign: TextAlign.center,
+          bottomNavigationBar: session?.canReflect != true
+              ? null
+              : SafeArea(
+                  top: false,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF080C18),
+                      border: Border(top: BorderSide(color: Color(0xFF34303B))),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                      child: Row(
+                        children: [
+                          if (session
+                                  ?.reflectionSession
+                                  ?.dimensions
+                                  .isNotEmpty ==
+                              true)
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => _scrollTo(_correctionKey),
+                                child: Text(
+                                  AppLocalizations.of(context).correctThis,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () => _scrollTo(_actionKey),
+                              child: Text(
+                                AppLocalizations.of(context).reviewCarryForward,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: Color(0xFF050914)),
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0.46,
-              child: Image.asset(
-                'assets/images/mineral-boundary-v3-portrait.png',
-                fit: BoxFit.cover,
-                alignment: Alignment.centerLeft,
-                excludeFromSemantics: true,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Color(0xFF050914)),
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.46,
+                  child: Image.asset(
+                    'assets/images/mineral-boundary-v3-portrait.png',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.centerLeft,
+                    excludeFromSemantics: true,
+                  ),
+                ),
               ),
-            ),
-          ),
-          FutureBuilder<MobileSavedSessionDetail>(
-            future: _future,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return _ErrorState(
+              if (snapshot.hasError)
+                _ErrorState(
                   message: AppLocalizations.of(context).loadError,
                   onRetry: _refresh,
-                );
-              }
-              final session = snapshot.requireData;
-              return ListView(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 112),
-                children: [
-                  Text(
-                    AppLocalizations.of(context).reflectionToConsider,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: 52,
-                    height: 2,
-                    color: const Color(0xFFD98436),
-                  ),
-                  const SizedBox(height: 24),
-                  _ObservatoryEvidenceCard(
-                    eyebrow: AppLocalizations.of(context).journalTitle,
-                    body: session.journalText,
-                    memberAuthored: true,
-                  ),
-                  const SizedBox(height: 24),
-                  if (session.avatarResponse != null)
-                    _AvatarResponseCard(response: session.avatarResponse!),
-                  if (session.avatarResponse != null)
-                    const SizedBox(height: 12),
-                  if (session.synthesis != null)
-                    _InfoCard(
-                      title: session.synthesis!.integratorQuestion,
-                      body: session.synthesis!.integrationStep,
-                    ),
-                  const SizedBox(height: 12),
-                  if (session.reflectionSession?.dimensions.isNotEmpty ==
-                      true) ...[
-                    const SizedBox(height: 16),
-                    for (final (index, dimension)
-                        in session.reflectionSession!.dimensions.indexed)
-                      _MobileDimensionFacet(
-                        key: index == 0 ? _correctionKey : null,
-                        reflectionSessionId: session.reflectionSession!.id,
-                        dimension: dimension,
-                        correction: _latestCorrectionFor(
-                          session.reflectionSession!.corrections,
-                          dimension.dimension,
+                )
+              else if (session == null)
+                const Center(child: CircularProgressIndicator())
+              else if (session.requiresGrounding)
+                ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: const [UrgentHelpPanel()],
+                )
+              else
+                SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 112),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        AppLocalizations.of(context).reflectionToConsider,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: 52,
+                        height: 2,
+                        color: const Color(0xFFD98436),
+                      ),
+                      const SizedBox(height: 24),
+                      _ObservatoryEvidenceCard(
+                        eyebrow: AppLocalizations.of(context).journalTitle,
+                        body: session.journalText,
+                        memberAuthored: true,
+                      ),
+                      const SizedBox(height: 24),
+                      if (session.avatarResponse != null)
+                        _AvatarResponseCard(response: session.avatarResponse!),
+                      if (session.avatarResponse != null)
+                        const SizedBox(height: 12),
+                      if (session.synthesis != null)
+                        _InfoCard(
+                          title: session.synthesis!.integratorQuestion,
+                          body: session.synthesis!.integrationStep,
                         ),
-                        onSaved: _refresh,
+                      const SizedBox(height: 12),
+                      if (session.canReflect &&
+                          session.reflectionSession?.dimensions.isNotEmpty ==
+                              true) ...[
+                        const SizedBox(height: 16),
+                        for (final (index, dimension)
+                            in session.reflectionSession!.dimensions.indexed)
+                          _MobileDimensionFacet(
+                            key: index == 0 ? _correctionKey : null,
+                            reflectionSessionId: session.reflectionSession!.id,
+                            dimension: dimension,
+                            correction: _latestCorrectionFor(
+                              session.reflectionSession!.corrections,
+                              dimension.dimension,
+                            ),
+                            onSaved: _refresh,
+                          ),
+                      ] else if (session.messages.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        for (final message in session.messages)
+                          _ObservatoryFacetCard(
+                            title: message.displayName,
+                            body: message.abstained
+                                ? AppLocalizations.of(context).grounding
+                                : message.content,
+                          ),
+                      ],
+                      _SourceGroundingCard(
+                        sourceGrounding: session.sourceGrounding,
                       ),
-                  ] else if (session.messages.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    for (final message in session.messages)
-                      _ObservatoryFacetCard(
-                        title: message.displayName,
-                        body: message.abstained
-                            ? AppLocalizations.of(context).grounding
-                            : message.content,
-                      ),
-                  ],
-                  _SourceGroundingCard(
-                    sourceGrounding: session.sourceGrounding,
+                      if (session.canReflect)
+                        _FeedbackEmbodimentSection(
+                          actionKey: _actionKey,
+                          session: session,
+                          onSaved: _refresh,
+                        ),
+                    ],
                   ),
-                  _FeedbackEmbodimentSection(
-                    key: _actionKey,
-                    session: session,
-                    onSaved: _refresh,
-                  ),
-                ],
-              );
-            },
+                ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1984,9 +2197,10 @@ class _FeedbackEmbodimentSection extends ConsumerStatefulWidget {
   const _FeedbackEmbodimentSection({
     required this.session,
     required this.onSaved,
-    super.key,
+    required this.actionKey,
   });
 
+  final GlobalKey actionKey;
   final MobileSavedSessionDetail session;
   final VoidCallback onSaved;
 
@@ -1998,11 +2212,25 @@ class _FeedbackEmbodimentSection extends ConsumerStatefulWidget {
 class _FeedbackEmbodimentSectionState
     extends ConsumerState<_FeedbackEmbodimentSection> {
   final _feedbackNote = TextEditingController();
-  final _embodiment = TextEditingController();
+  late final _embodiment = TextEditingController(
+    text: widget.session.embodimentGateResponses.firstOrNull?.text,
+  );
   String _feedbackType = 'helpful';
   String? _message;
   bool _savingFeedback = false;
   bool _savingEmbodiment = false;
+  bool _skipped = false;
+
+  @override
+  void didUpdateWidget(covariant _FeedbackEmbodimentSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previous = oldWidget.session.embodimentGateResponses.firstOrNull;
+    final latest = widget.session.embodimentGateResponses.firstOrNull;
+    if (previous?.id != latest?.id || previous?.text != latest?.text) {
+      _embodiment.text = latest?.text ?? '';
+      _skipped = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -2038,6 +2266,7 @@ class _FeedbackEmbodimentSectionState
             ],
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _feedbackType,
               decoration: InputDecoration(labelText: l10n.feedbackLabel),
               items: [
@@ -2063,6 +2292,8 @@ class _FeedbackEmbodimentSectionState
             const SizedBox(height: 12),
             TextField(
               controller: _feedbackNote,
+              maxLength: 500,
+              readOnly: _savingFeedback,
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(
@@ -2076,22 +2307,58 @@ class _FeedbackEmbodimentSectionState
               child: Text(_savingFeedback ? l10n.saving : l10n.saveFeedback),
             ),
             const SizedBox(height: 18),
-            TextField(
-              controller: _embodiment,
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: l10n.embodimentPrompt,
-                alignLabelWithHint: true,
-              ),
+            Text(
+              _skipped ? l10n.choiceSkipped : l10n.choiceHelp,
+              key: widget.actionKey,
             ),
             const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _savingEmbodiment ? null : _saveEmbodiment,
-              child: Text(
-                _savingEmbodiment ? l10n.saving : l10n.saveEmbodimentGate,
+            if (_skipped)
+              OutlinedButton(
+                onPressed: () => setState(() => _skipped = false),
+                child: Text(l10n.choiceAdd),
+              )
+            else ...[
+              TextField(
+                controller: _embodiment,
+                readOnly: _savingEmbodiment,
+                maxLength: 1000,
+                onChanged: (_) => setState(() {}),
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: l10n.embodimentPrompt,
+                  alignLabelWithHint: true,
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _savingEmbodiment || _embodiment.text.trim().isEmpty
+                    ? null
+                    : _saveEmbodiment,
+                child: Text(
+                  _savingEmbodiment ? l10n.saving : l10n.saveEmbodimentGate,
+                ),
+              ),
+              if (widget.session.embodimentGateResponses.isNotEmpty)
+                TextButton(
+                  onPressed: _savingEmbodiment ? null : _removeEmbodiment,
+                  child: Text(l10n.removeChoice),
+                )
+              else
+                TextButton(
+                  onPressed: _savingEmbodiment
+                      ? null
+                      : () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() {
+                            _embodiment.clear();
+                            _skipped = true;
+                            _message = null;
+                          });
+                        },
+                  child: Text(l10n.choiceSkip),
+                ),
+            ],
             if (_message != null) ...[
               const SizedBox(height: 10),
               Text(_message!),
@@ -2118,6 +2385,7 @@ class _FeedbackEmbodimentSectionState
             feedbackType: _feedbackType,
             note: _feedbackNote.text,
           );
+      if (!mounted) return;
       _feedbackNote.clear();
       _message = savedMessage;
       widget.onSaved();
@@ -2125,6 +2393,37 @@ class _FeedbackEmbodimentSectionState
       _message = errorMessage;
     } finally {
       if (mounted) setState(() => _savingFeedback = false);
+    }
+  }
+
+  Future<void> _removeEmbodiment() async {
+    final l10n = AppLocalizations.of(context);
+    final choice = widget.session.embodimentGateResponses.firstOrNull;
+    if (choice == null ||
+        !await _confirmRemoval(
+          context,
+          l10n.removeChoicePrompt,
+          l10n.removeChoice,
+        ) ||
+        !mounted) {
+      return;
+    }
+    setState(() => _savingEmbodiment = true);
+    try {
+      await ref
+          .read(apiClientProvider)
+          .removeEmbodiment(
+            councilSessionId: widget.session.id,
+            responseId: choice.id,
+          );
+      if (mounted) {
+        _message = null;
+        widget.onSaved();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _message = l10n.saveError);
+    } finally {
+      if (mounted) setState(() => _savingEmbodiment = false);
     }
   }
 
@@ -2141,8 +2440,13 @@ class _FeedbackEmbodimentSectionState
     try {
       await ref
           .read(apiClientProvider)
-          .saveEmbodiment(councilSessionId: widget.session.id, text: text);
-      _embodiment.clear();
+          .saveEmbodiment(
+            councilSessionId: widget.session.id,
+            text: text,
+            responseId: widget.session.embodimentGateResponses.firstOrNull?.id,
+          );
+      if (!mounted) return;
+      _embodiment.text = text;
       _message = savedMessage;
       widget.onSaved();
     } catch (_) {
@@ -2154,11 +2458,13 @@ class _FeedbackEmbodimentSectionState
 }
 
 class PatternsTab extends ConsumerWidget {
-  const PatternsTab({super.key});
+  const PatternsTab({required this.session, super.key});
+
+  final MobileSession session;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final patterns = ref.watch(patternsProvider);
+    final patterns = ref.watch(patternsProvider(session));
     return _AsyncList(
       value: patterns,
       onRefresh: () => ref.invalidate(patternsProvider),
@@ -2186,11 +2492,13 @@ class PatternsTab extends ConsumerWidget {
 }
 
 class GuideTab extends ConsumerWidget {
-  const GuideTab({super.key});
+  const GuideTab({required this.session, super.key});
+
+  final MobileSession session;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final guide = ref.watch(guideProvider);
+    final guide = ref.watch(guideProvider(session));
     return _AsyncList(
       value: guide,
       onRefresh: () => ref.invalidate(guideProvider),
@@ -2329,6 +2637,7 @@ class _PatternAction extends ConsumerWidget {
               patternMemoryId: patternId,
               feedbackType: feedbackType,
             );
+        if (!context.mounted) return;
         ref.invalidate(patternsProvider);
         ref.invalidate(dashboardProvider);
       },
@@ -2357,6 +2666,7 @@ class SettingsTab extends ConsumerWidget {
         _InfoCard(
           title: user?.email ?? l10n.accountFallback,
           body: l10n.privacyBody,
+          child: const PolicyLinks(),
         ),
         const SizedBox(height: 12),
         _InfoCard(
@@ -2610,9 +2920,7 @@ class _CouncilResultCard extends StatelessWidget {
               AppLocalizations.of(context).councilReflection,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 12),
-            Text(result.summary),
-            if (result.openingLine.isNotEmpty) ...[
+            if (!result.gentle && result.openingLine.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(result.openingLine),
             ],
@@ -2623,14 +2931,14 @@ class _CouncilResultCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
-            if (result.patternName.isNotEmpty) ...[
+            if (!result.gentle && result.patternName.isNotEmpty) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
                 child: Chip(label: Text(result.patternName)),
               ),
             ],
-            if (result.contradiction.isNotEmpty) ...[
+            if (!result.gentle && result.contradiction.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(result.contradiction),
             ],
@@ -2641,13 +2949,27 @@ class _CouncilResultCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
-            if (result.integrationStep.isNotEmpty) ...[
+            if (!result.gentle && result.integrationStep.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(result.integrationStep),
             ],
-            if (result.closingLine.isNotEmpty) ...[
+            if (!result.gentle && result.closingLine.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(result.closingLine),
+            ],
+            if (result.reflectionSessionId case final sessionId?) ...[
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SavedSessionDetailScreen(
+                      sessionId: sessionId,
+                      openChoice: true,
+                    ),
+                  ),
+                ),
+                child: Text(AppLocalizations.of(context).reviewCarryForward),
+              ),
             ],
           ],
         ),
@@ -2809,30 +3131,27 @@ class _BrandHeader extends StatelessWidget {
   }
 }
 
-class _EnvironmentPill extends StatelessWidget {
-  const _EnvironmentPill({required this.apiBaseUrl});
-
-  final String apiBaseUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0x33151021),
-        border: Border.all(color: const Color(0x33FFF8EA)),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Text(
-          AppLocalizations.of(context).apiLabel(apiBaseUrl),
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: const Color(0xBFFFF8EA)),
+Future<bool> _confirmRemoval(
+  BuildContext context,
+  String prompt,
+  String action,
+) async {
+  final l10n = AppLocalizations.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(prompt),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
+          ],
         ),
-      ),
-    );
-  }
+      ) ??
+      false;
 }

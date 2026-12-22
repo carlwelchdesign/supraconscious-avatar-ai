@@ -1,38 +1,27 @@
-import { z } from "zod"
-import {
-  classifyJournalSafety,
-  generateSymbolicPrompt,
-} from "@inner-avatar/ai"
-import { resolveResponseLanguage } from "@inner-avatar/ai/response-language"
+import { generateSymbolicPrompt } from "@inner-avatar/ai"
 import { prisma } from "@inner-avatar/db"
 import { getJournalAccessError, requireJournalAccessUser } from "@/lib/journal-access"
-import { getOrCreateEntryAnalysis, resolveLegacyJournalEntry } from "@/lib/legacy-reflection"
+import { prepareLegacyReflection } from "@/lib/legacy-reflection"
+import { reflectionLengthResponse } from "@/lib/journal-submission"
 import { buildLegacyPromptResponse } from "@/lib/legacy-reflection-response"
 import { readPrivateApiError } from "@/lib/private-api-error"
 import { privateJson } from "@/lib/private-json"
 
-const GeneratePromptSchema = z.object({
-  journalEntryId: z.string().min(1).optional(),
-  entryId: z.string().min(1).optional(),
-  text: z.string().trim().min(20, "Write at least 20 characters before generating a prompt.").optional(),
-}).refine((data) => data.journalEntryId || data.entryId || data.text, {
-  message: "Provide journalEntryId, entryId, or text.",
-})
-
 export async function POST(request: Request) {
   try {
     const user = await requireJournalAccessUser()
-    const body = GeneratePromptSchema.parse(await request.json())
-    const journalEntry = await resolveLegacyJournalEntry({
-      userId: user.id,
-      journalEntryId: body.journalEntryId ?? body.entryId,
-      text: body.text,
+    const prepared = await prepareLegacyReflection(user, await request.json())
+    if (!prepared.allowed) return reflectionLengthResponse(user.preferredLanguage, prepared.reason)
+    const { journalEntry, responseLanguage, safety, analysis, dimensionSelection } = prepared
+    if (!analysis || dimensionSelection.safetyMode !== "reflective") {
+      return privateJson(buildLegacyPromptResponse({
+        journalEntryId: journalEntry.id, safety, analysis: null, prompt: null,
+      }))
+    }
+    const prompt = await generateSymbolicPrompt(analysis, safety, responseLanguage, {
+      journalEntry: journalEntry.rawText,
+      dimensionSelection,
     })
-
-    const responseLanguage = resolveResponseLanguage(user.preferredLanguage)
-    const safety = await classifyJournalSafety(journalEntry.rawText, responseLanguage)
-    const analysis = await getOrCreateEntryAnalysis({ userId: user.id, journalEntry, safety })
-    const prompt = await generateSymbolicPrompt(analysis, safety, responseLanguage)
 
     const saved = await prisma.generatedPrompt.create({
       data: {

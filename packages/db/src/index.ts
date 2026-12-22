@@ -5,6 +5,7 @@ import { Prisma, PrismaClient } from "@prisma/client"
 import { config as loadDotenv } from "dotenv"
 
 export * from "./pricing-content.js"
+export { Prisma }
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined

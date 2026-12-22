@@ -72,6 +72,16 @@ void main() {
     expect(resolveMobileLanguageCode('unsupported'), 'en');
   });
 
+  test('Android release builds can reach the journal and consent APIs', () {
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    expect(
+      manifest,
+      contains('<uses-permission android:name="android.permission.INTERNET"'),
+    );
+  });
+
   test(
     'Android declares every product locale for per-app language settings',
     () {

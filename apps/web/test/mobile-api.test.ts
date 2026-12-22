@@ -83,6 +83,11 @@ test("mobile session response distinguishes onboarding from ready", () => {
   ]
 
   assert.equal(buildMobileSessionResponse({ user: { ...user, onboardingComplete: false }, consentRecords }).status, "onboarding_required")
+  const original = buildMobileSessionResponse({
+    user, consentRecords: consentRecords.map(row => ({ ...row, consentVersion: "pilot-readiness-v1" })),
+  })
+  assert.equal(original.status, "onboarding_required")
+  assert.ok(original.consent.items.every(item => !item.granted))
   const ready = buildMobileSessionResponse({ user, consentRecords })
   assert.equal(ready.status, "ready")
   assert.equal(ready.user?.preferredLanguage, "es")
@@ -391,4 +396,58 @@ test("mobile journal prompt response allows no prompt", () => {
     todayLabel: "Friday, July 10",
     prompt: null,
   })
+})
+
+test("current saved history reports edited choices and feedback with notes kept private", () => {
+  const createdAt = new Date("2026-10-12T00:00:00Z")
+  const row = mobileReflectionSessionRow({
+    id: "reflection-1", status: "completed", createdAt, responseMode: "guide", safetySnapshot: { severity: "none" },
+    journalEntry: { id: "entry-1", rawText: "Fictional entry", inputMode: "text", createdAt },
+    choice: { id: "choice-1", text: "I can wait.", createdAt },
+    feedback: [{ id: "f-1", feedbackType: "helpful", note: "private note", createdAt }],
+  })
+  const detail = buildMobileSavedSessionResponse(row).session
+  const summary = buildMobileSavedSessionsResponse([row]).sessions[0]
+  assert.equal(summary.hasEmbodiment, true)
+  assert.equal(summary.hasFeedback, true)
+  assert.equal(detail.allowReflectiveFlow, true)
+  assert.equal(detail.embodimentGateResponses[0]?.text, "I can wait.")
+  assert.equal(detail.feedback[0]?.hasNote, true)
+  assert.equal(JSON.stringify(detail).includes("private note"), false)
+  assert.equal(JSON.stringify(summary).includes("I can wait."), false)
+})
+
+test("mobile saved history recognizes grounded current and legacy sessions even if status is stale", () => {
+  const createdAt = new Date("2026-10-12T00:00:00Z")
+  const base = {
+    id: "sample-id", status: "completed", createdAt,
+    journalEntry: { id: "entry-1", rawText: "Fictional entry", inputMode: "text", createdAt },
+  }
+  for (const row of [
+    mobileReflectionSessionRow({ ...base, responseMode: "grounding" }),
+    mobileReflectionSessionRow({ ...base, safetySnapshot: { allowReflectiveFlow: false } }),
+    { ...base, safetySnapshot: { severity: "high" }, sourceMode: "none", messages: [], feedback: [], embodimentGateResponses: [], synthesis: null },
+  ]) {
+    const detail = buildMobileSavedSessionResponse(row).session
+    assert.equal(detail.status, "grounded")
+    assert.equal(detail.allowReflectiveFlow, false)
+    assert.equal(buildMobileSavedSessionsResponse([row]).sessions[0]?.status, "grounded")
+  }
+})
+
+test("legacy rows inherit the stricter grounding status of a linked current reflection", () => {
+  const createdAt = new Date("2026-10-12T00:00:00Z")
+  const session = {
+    id: "legacy", status: "completed", sourceMode: "none", createdAt,
+    journalEntry: {
+      id: "journal", inputMode: "text", rawText: "Synthetic entry", createdAt,
+      reflectionSession: {
+        id: "current", responseMode: "grounding",
+        dimensions: [], corrections: [],
+      },
+    },
+    messages: [], synthesis: null, feedback: [], embodimentGateResponses: [],
+  }
+  assert.equal(buildMobileSavedSessionResponse(session).session.allowReflectiveFlow, false)
+  assert.equal(buildMobileSavedSessionsResponse([session]).sessions[0]?.status, "grounded")
 })

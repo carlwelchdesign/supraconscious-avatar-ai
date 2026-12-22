@@ -4,6 +4,23 @@ import type { SupraconsciousDimension } from "./founder-context-registry.js"
 
 type ReflectionPersistenceClient = Pick<PrismaClient, "$transaction" | "reflectionSession">
 
+type SavedSessionState = {
+  status?: string
+  responseMode?: string
+  disabledAt?: Date | null
+  safetySnapshot?: unknown
+}
+
+export function isGroundedSession(session: SavedSessionState | null | undefined) {
+  const safety = session?.safetySnapshot as { severity?: string; allowReflectiveFlow?: boolean } | null
+  return session?.status === "grounded" || session?.responseMode === "grounding"
+    || safety?.severity === "high" || safety?.allowReflectiveFlow === false
+}
+
+export function canRespondToSession(session: SavedSessionState | null | undefined) {
+  return session?.status === "completed" && !session.disabledAt && !isGroundedSession(session)
+}
+
 export type ReflectionCorrectionType =
   | "prefer"
   | "suppress"
@@ -51,13 +68,18 @@ export async function recordReflectionCorrection(
       where: {
         ...buildOwnerScopedReflectionWhere(input.userId, input.reflectionSessionId),
         disabledAt: null,
+        journalEntry: { userId: input.userId, isDraft: false },
         ...(input.dimension
           ? { dimensions: { some: { dimension: input.dimension, disabledAt: null } } }
           : {}),
       },
-      select: { id: true },
+      select: {
+        id: true, responseMode: true, status: true, safetySnapshot: true, disabledAt: true,
+        journalEntry: { select: { councilSession: { select: { status: true, safetySnapshot: true } } } },
+      },
     })
-    if (!ownedSession) return null
+    if (!ownedSession || !canRespondToSession(ownedSession)
+      || isGroundedSession(ownedSession.journalEntry.councilSession)) return null
 
     const createdAt = new Date()
     const correction = await tx.reflectionCorrection.create({

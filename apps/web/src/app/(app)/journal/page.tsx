@@ -8,11 +8,11 @@ import { resolveWebLanguage, SUPPORTED_LANGUAGE_DETAILS } from "@/lib/language"
 
 export default async function JournalPage() {
   const user = await requireJournalAccessPageUser("/journal")
-  const today = getAppCalendarDate()
+  const currentLanguage = await resolveWebLanguage(user.preferredLanguage)
+  const today = getAppCalendarDate(new Date(), undefined, currentLanguage)
   const month = today.month
   const day = today.day
   const todayLabel = today.label
-  const currentLanguage = await resolveWebLanguage(user.preferredLanguage)
   const promptSelect = {
     id: true,
     month: true,

@@ -9,6 +9,84 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get urgentHelp => 'Ayuda urgente';
+
+  @override
+  String get urgentGuidance =>
+      'Si tú u otra persona están en peligro inmediato, llama ahora al número local de emergencias. Si puedes, pide a alguien de confianza que se quede contigo. Esta aplicación no puede pedir ayuda por ti.';
+
+  @override
+  String get discardDraft => 'Descartar borrador';
+
+  @override
+  String get discardDraftPrompt =>
+      '¿Eliminar este borrador de tu diario y borrar el texto del editor?';
+
+  @override
+  String get draftStillSaved => 'El borrador guardado sigue en tu diario.';
+
+  @override
+  String get removeChoice => 'Eliminar elección';
+
+  @override
+  String get removeChoicePrompt => '¿Eliminar esta elección guardada?';
+
+  @override
+  String get openInBrowser => 'Abre esta dirección en tu navegador';
+
+  @override
+  String get returnToJournal => 'Volver al diario';
+
+  @override
+  String get policyPrivacy => 'Privacidad';
+
+  @override
+  String get policyTerms => 'Términos';
+
+  @override
+  String get policySafety => 'Seguridad';
+
+  @override
+  String get urgentSupportResources => 'Encontrar recursos de ayuda urgente';
+
+  @override
+  String get addMoreContext =>
+      'Para una reflexión, escribe al menos 20 caracteres. Puedes acceder a la ayuda urgente en cualquier momento.';
+
+  @override
+  String get discardFailed =>
+      'No se pudo descartar el borrador. Vuelve a intentarlo cuando tengas conexión.';
+
+  @override
+  String get consentRequired =>
+      'Acepta cada consentimiento obligatorio antes de comenzar.';
+
+  @override
+  String get requiredLabel => 'obligatorio';
+
+  @override
+  String get optionalLabel => 'opcional';
+
+  @override
+  String get consentPrivacyTerms => 'Entiendo qué se almacena y procesa.';
+
+  @override
+  String get consentAiProcessing =>
+      'Acepto el procesamiento de IA para respuestas reflexivas.';
+
+  @override
+  String get consentPatternMemory =>
+      'Opcionalmente recordar señales recurrentes. Puedo desactivarlo más tarde en ajustes.';
+
+  @override
+  String get consentPilotParticipation =>
+      'Entiendo que esta es una experiencia temprana de reflexión guiada.';
+
+  @override
+  String get consentSafetyLimits =>
+      'Entiendo que esto no es terapia, diagnóstico, atención de crisis ni monitoreo de emergencia.';
+
+  @override
   String get appTitle => 'Supraconscious';
 
   @override
@@ -108,8 +186,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gentlerHandling => 'Trato más suave';
 
   @override
+  String get choiceHelp =>
+      'Puedes hacer una pausa, descansar o dejarlo abierto. Solo se conserva lo que guardes con esta reflexión.';
+
+  @override
+  String get choiceSkip => 'Omitir por ahora';
+
+  @override
+  String get choiceSkipped => 'Puedes volver cuando quieras.';
+
+  @override
+  String get choiceAdd => 'Añadir una elección';
+
+  @override
   String get gentlerHandlingSubtitle =>
-      'La Guía responderá con más cuidado y a un ritmo más pausado.';
+      'Una reflexión más breve, con espacio para hacer una pausa y sin ejercicio.';
 
   @override
   String get livingField => 'Campo vivo';

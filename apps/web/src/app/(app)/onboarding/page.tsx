@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation"
-import { hasRequiredPilotConsents, REQUIRED_PILOT_CONSENTS } from "@inner-avatar/auth/consent"
+import { hasRequiredPilotConsents, PILOT_CONSENT_VERSION, REQUIRED_PILOT_CONSENTS } from "@inner-avatar/auth/consent"
 import { readSafeNextPath } from "@inner-avatar/auth/safe-redirect"
 import { getCurrentUser } from "@inner-avatar/auth/session"
 import { isFounderCalibrationUser } from "@inner-avatar/ai"
 import { prisma } from "@inner-avatar/db"
+import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
 import { ONBOARDING_CONSENT_ITEMS } from "@/lib/onboarding-consent-copy"
 import { resolveWebLanguage } from "@/lib/language"
 import { buildOnboardingLoginRedirect } from "@/lib/onboarding-redirect"
@@ -66,11 +67,13 @@ export default async function OnboardingPage({
       )}
 
       <form action={acceptPilotOrientationAction} className="rounded-3xl border p-6" style={{ background: "var(--pearl)", borderColor: "rgba(43,27,53,0.07)" }}>
+        <input type="hidden" name="consentVersion" value={PILOT_CONSENT_VERSION} />
         {nextPath && <input type="hidden" name="next" value={nextPath} />}
+        <PublicPolicyLinks labels={messages.common.policyLinks} className="mb-4 text-[var(--text-secondary)]" />
         <div className="space-y-4">
           {ONBOARDING_CONSENT_ITEMS.map(([name, label, required]) => (
             <label key={name} className="flex items-start gap-3 text-[14px] font-light leading-relaxed text-[var(--plum-soft)]">
-              <input name={name} type="checkbox" className="mt-1 h-4 w-4 accent-[var(--clay)]" />
+              <input name={name} type="checkbox" required={required} className="mt-1 h-4 w-4 accent-[var(--clay)]" />
               <span>
                 {onboarding.consents[name] ?? label}{" "}
                 <span className="text-[12px] text-[var(--plum-soft)]/60">
