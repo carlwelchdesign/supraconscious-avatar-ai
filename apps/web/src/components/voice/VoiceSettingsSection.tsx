@@ -55,9 +55,9 @@ function PillGroup({
           <span
             className="
               inline-block text-[13px] font-medium px-4 py-2.5 rounded-full
-              cursor-pointer transition-colors duration-150
-              bg-[rgba(43,27,53,0.06)] text-[var(--plum-soft)]
-              peer-checked:bg-[var(--primary)] peer-checked:text-[var(--cream)]
+              border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--text-secondary)]
+              peer-checked:border-transparent peer-checked:bg-[var(--primary)] peer-checked:text-[var(--primary-foreground)]
+              peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)]
             "
           >
             {opt.label}
