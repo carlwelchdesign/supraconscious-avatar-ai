@@ -23,7 +23,7 @@ type JournalAnalyzeResult = {
     materials?: string | null
     execution: string
     integration: string
-  }
+  } | null
   progression: {
     levelChanged: boolean
     stageChanged: boolean
@@ -97,7 +97,7 @@ export function buildJournalAnalyzeResponse(result: JournalAnalyzeResult) {
       flags: result.safety.flags ?? [],
       allowReflectiveFlow: !grounding,
     },
-    analysis: result.analysis ? { summary: result.analysis.summary ?? "" } : null,
+    analysis: !grounding && result.analysis ? { summary: result.analysis.summary ?? "" } : null,
     avatarResponse: {
       openingLine: result.avatarResponse.openingLine ?? null,
       mirror: result.avatarResponse.mirror ?? null,
@@ -107,18 +107,18 @@ export function buildJournalAnalyzeResponse(result: JournalAnalyzeResult) {
       integrationStep: result.avatarResponse.integrationStep ?? null,
       closingLine: result.avatarResponse.closingLine ?? null,
     },
-    prompt: grounding ? null : {
+    prompt: grounding || !result.prompt ? null : {
       title: result.prompt.title,
       context: result.prompt.context,
       materials: result.prompt.materials ?? null,
       execution: result.prompt.execution,
       integration: result.prompt.integration,
     },
-    dimensionRationale: buildPublicDimensionRationale(
+    dimensionRationale: grounding ? null : buildPublicDimensionRationale(
       result.dimensionSelection,
       result.reflectionSessionId,
     ),
-    sourceProvenance: result.sourceProvenance
+    sourceProvenance: !grounding && result.sourceProvenance
       ? {
           sourceMode: result.sourceProvenance.sourceMode,
           message: result.sourceProvenance.message,

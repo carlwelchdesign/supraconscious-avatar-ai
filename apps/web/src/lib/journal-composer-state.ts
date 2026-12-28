@@ -2,6 +2,11 @@ import type { LivingFieldState } from "@/components/ambient/living-field"
 
 export type DraftSaveState = "empty" | "dirty" | "saving" | "saved" | "offline" | "error"
 
+export function draftDisplayState(state: DraftSaveState, hasDraft: boolean, text: string) {
+  if (text.trim() || state === "saving" || state === "error") return state
+  return hasDraft ? "retained" : "empty"
+}
+
 export function resolveLivingFieldState(input: {
   hasText: boolean
   isFocused: boolean

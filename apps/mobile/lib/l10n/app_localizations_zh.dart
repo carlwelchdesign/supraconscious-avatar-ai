@@ -9,6 +9,76 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get urgentHelp => '紧急求助';
+
+  @override
+  String get urgentGuidance =>
+      '如果你或他人正面临紧急危险，请立即拨打当地紧急求助电话。如果可以，请一位信任的人陪在你身边。此应用无法代你求助。';
+
+  @override
+  String get discardDraft => '删除草稿';
+
+  @override
+  String get discardDraftPrompt => '要从日记中删除这份草稿并清空编辑区吗？';
+
+  @override
+  String get draftStillSaved => '已保存的草稿仍在你的日记中。';
+
+  @override
+  String get removeChoice => '删除选择';
+
+  @override
+  String get removeChoicePrompt => '要删除这个已保存的选择吗？';
+
+  @override
+  String get openInBrowser => '请在浏览器中打开此地址';
+
+  @override
+  String get returnToJournal => '返回日记';
+
+  @override
+  String get policyPrivacy => '隐私';
+
+  @override
+  String get policyTerms => '使用条款';
+
+  @override
+  String get policySafety => '安全';
+
+  @override
+  String get urgentSupportResources => '查找紧急求助资源';
+
+  @override
+  String get addMoreContext => '如需反思，请至少输入 20 个字符。你可以随时查看紧急支持资源。';
+
+  @override
+  String get discardFailed => '未能丢弃草稿。请在联网后重试。';
+
+  @override
+  String get consentRequired => '开始前，请花一点时间查看并接受每一项必需内容。';
+
+  @override
+  String get requiredLabel => '必需';
+
+  @override
+  String get optionalLabel => '可选';
+
+  @override
+  String get consentPrivacyTerms => '我了解哪些内容会被存储和处理。';
+
+  @override
+  String get consentAiProcessing => '我同意使用 AI 处理以生成反思回应。';
+
+  @override
+  String get consentPatternMemory => '可选择记住反复出现的信号。我之后可以在设置中关闭。';
+
+  @override
+  String get consentPilotParticipation => '我了解这是早期的引导式反思体验。';
+
+  @override
+  String get consentSafetyLimits => '我了解这不是治疗、诊断、危机护理或紧急监控。';
+
+  @override
   String get appTitle => 'Supraconscious';
 
   @override
@@ -103,7 +173,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gentlerHandling => '更温和的回应';
 
   @override
-  String get gentlerHandlingSubtitle => 'Guide 会以更多关照和更缓慢的节奏回应。';
+  String get choiceHelp => '你可以暂停、休息，或暂时不作决定。只有你保存的内容才会保留在这次反思中。';
+
+  @override
+  String get choiceSkip => '暂时跳过';
+
+  @override
+  String get choiceSkipped => '你随时可以回来。';
+
+  @override
+  String get choiceAdd => '添加选择';
+
+  @override
+  String get gentlerHandlingSubtitle => '反思更简短，留出停顿的空间，不安排练习。';
 
   @override
   String get livingField => '流动场域';
@@ -485,6 +567,76 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   AppLocalizationsZhHans() : super('zh_Hans');
 
   @override
+  String get urgentHelp => '紧急求助';
+
+  @override
+  String get urgentGuidance =>
+      '如果你或他人正面临紧急危险，请立即拨打当地紧急求助电话。如果可以，请一位信任的人陪在你身边。此应用无法代你求助。';
+
+  @override
+  String get discardDraft => '删除草稿';
+
+  @override
+  String get discardDraftPrompt => '要从日记中删除这份草稿并清空编辑区吗？';
+
+  @override
+  String get draftStillSaved => '已保存的草稿仍在你的日记中。';
+
+  @override
+  String get removeChoice => '删除选择';
+
+  @override
+  String get removeChoicePrompt => '要删除这个已保存的选择吗？';
+
+  @override
+  String get openInBrowser => '请在浏览器中打开此地址';
+
+  @override
+  String get returnToJournal => '返回日记';
+
+  @override
+  String get policyPrivacy => '隐私';
+
+  @override
+  String get policyTerms => '使用条款';
+
+  @override
+  String get policySafety => '安全';
+
+  @override
+  String get urgentSupportResources => '查找紧急求助资源';
+
+  @override
+  String get addMoreContext => '如需反思，请至少输入 20 个字符。你可以随时查看紧急支持资源。';
+
+  @override
+  String get discardFailed => '未能丢弃草稿。请在联网后重试。';
+
+  @override
+  String get consentRequired => '开始前，请花一点时间查看并接受每一项必需内容。';
+
+  @override
+  String get requiredLabel => '必需';
+
+  @override
+  String get optionalLabel => '可选';
+
+  @override
+  String get consentPrivacyTerms => '我了解哪些内容会被存储和处理。';
+
+  @override
+  String get consentAiProcessing => '我同意使用 AI 处理以生成反思回应。';
+
+  @override
+  String get consentPatternMemory => '可选择记住反复出现的信号。我之后可以在设置中关闭。';
+
+  @override
+  String get consentPilotParticipation => '我了解这是早期的引导式反思体验。';
+
+  @override
+  String get consentSafetyLimits => '我了解这不是治疗、诊断、危机护理或紧急监控。';
+
+  @override
   String get appTitle => 'Supraconscious';
 
   @override
@@ -579,7 +731,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get gentlerHandling => '更温和的回应';
 
   @override
-  String get gentlerHandlingSubtitle => 'Guide 会以更多关照和更缓慢的节奏回应。';
+  String get choiceHelp => '你可以暂停、休息，或暂时不作决定。只有你保存的内容才会保留在这次反思中。';
+
+  @override
+  String get choiceSkip => '暂时跳过';
+
+  @override
+  String get choiceSkipped => '你随时可以回来。';
+
+  @override
+  String get choiceAdd => '添加选择';
+
+  @override
+  String get gentlerHandlingSubtitle => '反思更简短，留出停顿的空间，不安排练习。';
 
   @override
   String get livingField => '流动场域';

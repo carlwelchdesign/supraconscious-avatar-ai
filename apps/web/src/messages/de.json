@@ -1,5 +1,11 @@
 {
   "common": {
+    "policyLinks": {
+      "navigation": "Öffentliche Richtlinien",
+      "privacy": "Datenschutz",
+      "terms": "Nutzungsbedingungen",
+      "safety": "Sicherheit"
+    },
     "begin": "Reflexion beginnen",
     "openJournal": "Zurück zum Journal",
     "startReflection": "Private Reflexion beginnen",
@@ -262,6 +268,7 @@
     "deleteMissing": "Dieser Journaleintrag ist für dieses Konto nicht mehr verfügbar."
   },
   "journal": {
+    "urgentSupportResources": "Soforthilfe finden",
     "eyebrow": "Journal",
     "title": "Was ist präsent?",
     "helper": "Deine Worte bleiben maßgeblich.",
@@ -284,7 +291,7 @@
     "responseLanguage": "Antwortsprache",
     "changeInSettings": "In Einstellungen ändern",
     "gentlerHandling": "Behutsamere Begleitung",
-    "gentlerHandlingHelp": "Mehr Sorgfalt und ein langsameres Tempo.",
+    "gentlerHandlingHelp": "Eine kürzere Reflexion mit Raum für eine Pause und ohne Übung.",
     "patternMemory": "Mustergedächtnis",
     "on": "An",
     "off": "Aus",
@@ -293,12 +300,18 @@
     "livingFieldHelp": "Ruhige Bewegung, niemals eine Emotionsmessung.",
     "retry": "Erneut versuchen",
     "journalErrorPermission": "Dieses Konto darf keine Reflexion starten. Prüfe Einführung und Einwilligung und versuche es erneut.",
-    "draftStates": { "empty": "Privater Entwurf · noch nicht gespeichert", "dirty": "Änderungen warten auf Speicherung", "saving": "Wird privat gespeichert…", "saved": "Privat gespeichert", "offline": "Offline · Änderungen bleiben in diesem Tab", "error": "Entwurf nicht gespeichert · Tab geöffnet lassen" },
+    "entryTooLong": "Kürze den Eintrag für eine Reflexion auf höchstens 20.000 Zeichen. Soforthilfe bleibt verfügbar.",
+    "draftUnavailable": "Dieser Entwurf wurde anderswo abgeschlossen oder gelöscht. Kopiere deine Änderungen vor dem Neuladen.",
+    "discardDraft": "Entwurf verwerfen",
+    "discardConfirm": "Diesen Entwurf verwerfen und das Textfeld leeren? Das lässt sich nicht rückgängig machen.",
+    "discardFailed": "Entwurf konnte nicht verworfen werden. Versuche es erneut, wenn du online bist.",
+    "offlineSupport": "Du bist offline. Bei unmittelbarer Gefahr kontaktiere jetzt den örtlichen Notdienst.",
+    "draftStates": { "retained": "Textfeld leer · dein bisheriger Entwurf ist noch gespeichert", "empty": "Privater Entwurf · noch nicht gespeichert", "dirty": "Änderungen warten auf Speicherung", "saving": "Wird privat gespeichert…", "saved": "Privat gespeichert", "offline": "Offline · Änderungen bleiben in diesem Tab", "error": "Entwurf nicht gespeichert · Tab geöffnet lassen" },
     "reflect": "Reflektieren",
     "reflecting": "Reflexion…",
     "mirrorFormingStatus": "Der Guide reflektiert…",
     "mirrorFormingSupport": "Deine Worte bleiben sichtbar, während die Reflexion Gestalt annimmt.",
-    "addMoreContext": "Füge etwas mehr Kontext hinzu, damit der Guide ohne Vermutungen reflektieren kann.",
+    "addMoreContext": "Schreibe für eine Reflexion mindestens 20 Zeichen. Soforthilfe kannst du jederzeit aufrufen.",
     "addRealContext": "Add one or two sentences from your real situation before reflecting. The prefilled prompt is only a starting point.",
     "guideResponse": "Antwort des Guides",
     "stageLine": "{name} · Stage {stage}",
@@ -322,7 +335,7 @@
     "lightSignal": "Light signal",
     "dimensionRationaleEyebrow": "Details zur Reflexion",
     "dimensionRationaleTitle": "Für diese Reflexion gewählte Dimensionen ({count})",
-    "dimensionRationaleHelp": "Der Guide hat diese vorläufigen Perspektiven für diese Reflexion genutzt. Sie sind gleichwertige Facetten, keine Wertung oder Reihenfolge, und du kannst korrigieren, was nicht passt.",
+    "dimensionRationaleHelp": "Diese Perspektiven wurden für diesen Eintrag ausgewählt. Sie sind gleichwertig. Du kannst korrigieren, was sich unpassend anfühlt.",
     "dimensionSelectionContext": "Gezeigt werden nur Dimensionen, die zu diesem Eintrag passen könnten. Die anderen bleiben gleichwertig verfügbar; sie wurden weder verfehlt noch übersprungen.",
     "dimensionSelectedLabel": "Für diese Reflexion gewählt",
     "dimensionFocusLabel": "Fokus",

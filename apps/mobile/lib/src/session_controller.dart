@@ -24,46 +24,51 @@ final sessionControllerProvider =
       return SessionController(ref.watch(apiClientProvider))..load();
     });
 
-final dashboardProvider = FutureProvider<MobileDashboard>((ref) {
-  return ref.watch(apiClientProvider).getDashboard();
-});
-
-final savedSessionsProvider = FutureProvider<List<MobileSavedSessionSummary>>((
-  ref,
-) {
-  return ref.watch(apiClientProvider).getSavedSessions();
-});
-
-final patternsProvider = FutureProvider<List<MobilePattern>>((ref) {
-  return ref.watch(apiClientProvider).getPatterns();
-});
-
-final guideProvider = FutureProvider<MobileGuide>((ref) {
-  return ref.watch(apiClientProvider).getGuide();
-});
-
+// The session object is a per-login identity, including repeat logins on the
+// same account. A late Future can only update its original, disposable cache.
+final dashboardProvider = FutureProvider.autoDispose
+    .family<MobileDashboard, MobileSession>(
+      (ref, session) => ref.watch(apiClientProvider).getDashboard(),
+    );
+final savedSessionsProvider = FutureProvider.autoDispose
+    .family<List<MobileSavedSessionSummary>, MobileSession>(
+      (ref, session) => ref.watch(apiClientProvider).getSavedSessions(),
+    );
+final patternsProvider = FutureProvider.autoDispose
+    .family<List<MobilePattern>, MobileSession>(
+      (ref, session) => ref.watch(apiClientProvider).getPatterns(),
+    );
+final guideProvider = FutureProvider.autoDispose
+    .family<MobileGuide, MobileSession>(
+      (ref, session) => ref.watch(apiClientProvider).getGuide(),
+    );
 final journalPromptProvider = FutureProvider.autoDispose
-    .family<MobileJournalPrompt, String?>((ref, accountEmail) {
-      return ref.watch(apiClientProvider).getJournalPrompt();
-    });
+    .family<MobileJournalPrompt, MobileSession>(
+      (ref, session) => ref.watch(apiClientProvider).getJournalPrompt(),
+    );
 
 class SessionController extends StateNotifier<AsyncValue<MobileSession>> {
   SessionController(this._apiClient) : super(const AsyncValue.loading());
 
   final InnerCouncilApiClient _apiClient;
 
-  Future<void> load() async {
+  int _operation = 0;
+
+  Future<void> _transition(Future<MobileSession> Function() run) async {
+    final operation = ++_operation;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(_apiClient.getSession);
+    final result = await AsyncValue.guard(run);
+    if (mounted && operation == _operation) state = result;
   }
+
+  Future<void> load() => _transition(_apiClient.getSession);
 
   Future<void> login(
     String email,
     String password, {
     String? preferredLanguage,
   }) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
+    await _transition(
       () => _apiClient.login(
         email: email,
         password: password,
@@ -78,8 +83,7 @@ class SessionController extends StateNotifier<AsyncValue<MobileSession>> {
     String password, {
     String? preferredLanguage,
   }) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
+    await _transition(
       () => _apiClient.register(
         name: name,
         email: email,
@@ -94,8 +98,7 @@ class SessionController extends StateNotifier<AsyncValue<MobileSession>> {
     required String idToken,
     String? preferredLanguage,
   }) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
+    await _transition(
       () => _apiClient.loginWithOAuth(
         provider: provider,
         idToken: idToken,
@@ -108,8 +111,7 @@ class SessionController extends StateNotifier<AsyncValue<MobileSession>> {
     required String challengeToken,
     required Map<String, dynamic> response,
   }) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
+    await _transition(
       () => _apiClient.completePasskeyMfa(
         challengeToken: challengeToken,
         response: response,
@@ -117,19 +119,22 @@ class SessionController extends StateNotifier<AsyncValue<MobileSession>> {
     );
   }
 
-  Future<void> acceptConsent({required bool patternMemoryGranted}) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
-      () =>
-          _apiClient.acceptConsent(patternMemoryGranted: patternMemoryGranted),
-    );
-  }
+  Future<void> acceptConsent({
+    required String consentVersion,
+    required List<String> requiredConsents,
+    required bool patternMemoryGranted,
+  }) => _transition(
+    () => _apiClient.acceptConsent(
+      consentVersion: consentVersion,
+      requiredConsents: requiredConsents,
+      patternMemoryGranted: patternMemoryGranted,
+    ),
+  );
 
   Future<void> updateReflectionPreferences({
     required bool patternMemoryEnabled,
   }) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
+    await _transition(
       () => _apiClient.updateReflectionPreferences(
         patternMemoryEnabled: patternMemoryEnabled,
       ),
@@ -137,16 +142,15 @@ class SessionController extends StateNotifier<AsyncValue<MobileSession>> {
   }
 
   Future<void> updateLanguagePreference(String preferredLanguage) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
+    await _transition(
       () => _apiClient.updateLanguagePreference(
         preferredLanguage: preferredLanguage,
       ),
     );
   }
 
-  Future<void> logout() async {
+  Future<void> logout() => _transition(() async {
     await _apiClient.logout();
-    await load();
-  }
+    return _apiClient.getSession();
+  });
 }

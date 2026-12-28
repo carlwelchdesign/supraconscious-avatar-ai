@@ -1,7 +1,14 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { readFileSync } from "node:fs"
-import { resolveLivingFieldState, shouldAutosaveDraft } from "../src/lib/journal-composer-state"
+import { resolveLivingFieldState, shouldAutosaveDraft, draftDisplayState } from "../src/lib/journal-composer-state"
+
+test("clearing the editor should not claim the saved draft has been removed", () => {
+  assert.equal(draftDisplayState("empty", true, " "), "retained")
+  assert.equal(draftDisplayState("empty", false, ""), "empty")
+  assert.equal(draftDisplayState("saving", false, ""), "saving")
+  assert.equal(draftDisplayState("dirty", true, "edit"), "dirty")
+})
 
 test("living field follows interaction and safety state without reading private content", () => {
   assert.equal(resolveLivingFieldState({ hasText: false, isFocused: false, isSubmitting: false }), "resting")

@@ -2,34 +2,9 @@ const DEFAULT_APP_TIME_ZONE = "America/Los_Angeles"
 
 const DEFAULT_WEB_LOCALE = "en-US"
 
-const LONG_DATE_FORMATTER = new Intl.DateTimeFormat(DEFAULT_WEB_LOCALE, {
-  timeZone: "UTC",
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-})
-
-const MONTH_DAY_FORMATTER = new Intl.DateTimeFormat(DEFAULT_WEB_LOCALE, {
-  timeZone: "UTC",
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-})
-
 const SHORT_MONTH_DAY_FORMATTER = new Intl.DateTimeFormat(DEFAULT_WEB_LOCALE, {
   timeZone: "UTC",
   month: "short",
-  day: "numeric",
-})
-
-const SHORT_MONTH_FORMATTER = new Intl.DateTimeFormat(DEFAULT_WEB_LOCALE, {
-  timeZone: "UTC",
-  month: "short",
-})
-
-const DAY_OF_MONTH_FORMATTER = new Intl.DateTimeFormat(DEFAULT_WEB_LOCALE, {
-  timeZone: "UTC",
   day: "numeric",
 })
 
@@ -57,9 +32,9 @@ export function resolveAppTimeZone(value = process.env.APP_TIME_ZONE) {
   }
 }
 
-export function getAppCalendarDate(value: string | Date = new Date(), timeZone = resolveAppTimeZone()): AppCalendarDate {
+export function getAppCalendarDate(value: string | Date = new Date(), timeZone = resolveAppTimeZone(), locale?: string | null): AppCalendarDate {
   const date = new Date(value)
-  const labelFormatter = new Intl.DateTimeFormat("en-US", {
+  const labelFormatter = new Intl.DateTimeFormat(webLocale(locale), {
     timeZone,
     weekday: "long",
     month: "long",
@@ -97,43 +72,32 @@ function webLocale(value?: string | null) {
   return value || DEFAULT_WEB_LOCALE
 }
 
-export function formatWebLongDate(value: string | Date | null | undefined) {
+type JournalDate = string | Date | null | undefined
+
+function journalDate(value: JournalDate, locale: string | null | undefined, timeZone: string, options: Intl.DateTimeFormatOptions) {
   if (!value) return "-"
-  return LONG_DATE_FORMATTER.format(new Date(value))
+  return new Intl.DateTimeFormat(webLocale(locale), { timeZone, ...options }).format(new Date(value))
 }
 
-export function formatWebMonthDay(value: string | Date | null | undefined, locale?: string | null) {
-  if (!value) return "-"
-  if (locale) {
-    return new Intl.DateTimeFormat(webLocale(locale), {
-      timeZone: "UTC",
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    }).format(new Date(value))
-  }
-  return MONTH_DAY_FORMATTER.format(new Date(value))
+export function formatWebLongDate(value: JournalDate, locale?: string | null, timeZone = resolveAppTimeZone()) {
+  return journalDate(value, locale, timeZone, { weekday: "long", month: "long", day: "numeric", year: "numeric" })
 }
 
-export function formatWebShortMonthDay(value: string | Date | null | undefined) {
+export function formatWebMonthDay(value: JournalDate, locale?: string | null, timeZone = resolveAppTimeZone()) {
+  return journalDate(value, locale, timeZone, { month: "long", day: "numeric", year: "numeric" })
+}
+
+export function formatWebShortMonthDay(value: JournalDate) {
   if (!value) return "-"
   return SHORT_MONTH_DAY_FORMATTER.format(new Date(value))
 }
 
-export function formatWebShortMonth(value: string | Date | null | undefined, locale?: string | null) {
-  if (!value) return "-"
-  if (locale) {
-    return new Intl.DateTimeFormat(webLocale(locale), {
-      timeZone: "UTC",
-      month: "short",
-    }).format(new Date(value))
-  }
-  return SHORT_MONTH_FORMATTER.format(new Date(value))
+export function formatWebShortMonth(value: JournalDate, locale?: string | null, timeZone = resolveAppTimeZone()) {
+  return journalDate(value, locale, timeZone, { month: "short" })
 }
 
-export function formatWebDayOfMonth(value: string | Date | null | undefined) {
-  if (!value) return "-"
-  return DAY_OF_MONTH_FORMATTER.format(new Date(value))
+export function formatWebDayOfMonth(value: JournalDate, locale?: string | null, timeZone = resolveAppTimeZone()) {
+  return journalDate(value, locale, timeZone, { day: "numeric" })
 }
 
 export function formatWebDateTime(value: string | Date | null | undefined) {

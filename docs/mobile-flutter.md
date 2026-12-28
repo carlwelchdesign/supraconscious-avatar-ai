@@ -94,14 +94,39 @@ Flutter should act as a stateless user client over explicit backend APIs:
 
 - Auth/session state
 - Current user and onboarding state
-- Journal submission and Inner Council response
+- Journal submission and one Guide response
 - Source/no-source provenance
-- Council feedback and feedback notes
-- Embodiment Gate save
+- Optional feedback and a writer-authored choice
 - Saved session detail
 - Pattern memory and privacy settings
 
 The backend remains responsible for durable state, AI orchestration, safety checks, RAG eligibility, source provenance, prompt resolution, privacy rules, and audit-sensitive admin workflows.
+
+### Compatibility for the reflection update
+
+Apply [the reflection choices migration](../packages/db/prisma/migrations/20261215000000_reflection_feedback_choices/migration.sql) before rolling out the backend. Coordinate the mobile update with the server. Earlier builds that send only a pattern memory preference will receive HTTP 400 during onboarding.
+
+- Returning accounts with v1 records also need to review the disclosures. Those records cannot distinguish an affirmative choice from a preselected box. The updated client reads the version and required items from the session response. Start with every box unchecked. Submit `consentVersion`, `requiredConsents` and the separate `patternMemoryGranted` choice to `/api/mobile/onboarding/consent`. Reload disclosures after a version change.
+- Treat a grounded status or `allowReflectiveFlow: false` as support only on both immediate and saved views. Keep offline support available. On a gentle reflection, `prompt` can be null while the writer can still choose to save a next step.
+- Open the saved session from `dimensionRationale.reflectionSessionId` on a new response. Historical responses may supply `councilSession.id` instead. Send the ID from saved session detail as `councilSessionId` on the existing choice and feedback endpoints. The server resolves current or historical ownership. For historical edits and removals also send the exact `responseId`.
+- Review the [operator and reviewer checklist](../plans/reflection-review-gates.md) before a wider pilot.
+
+### Local simulator verification on Apple Silicon
+
+On the review Mac, Xcode 27.2 rejected the project’s iOS 13 simulator target. Its `lipo` also failed Flutter’s combined architecture check even though arm64 and x86_64 each verified separately. These local overrides built an unsigned ARM64 simulator app. They leave the project’s device targets unchanged. Run from `apps/mobile` with Flutter dependencies installed.
+
+```sh
+flutter build ios --config-only --simulator --debug --no-pub --no-codesign \
+  --dart-define=INNER_COUNCIL_API_BASE_URL=http://127.0.0.1:3337
+out="$PWD/build/ios"
+(cd ios && xcrun xcodebuild -clonedSourcePackagesDirPath "$out/SourcePackages" \
+  -configuration Debug -workspace Runner.xcworkspace -scheme Runner BUILD_DIR="$out" \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+  ONLY_ACTIVE_ARCH=YES IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" COMPILER_INDEX_STORE_ENABLE=NO)
+```
+
+Confirm the supported OS range and test with release signing before distributing. Android’s release configuration currently uses the debug signing configuration.
 
 ## First MVP Screens
 
@@ -109,9 +134,9 @@ The backend remains responsible for durable state, AI orchestration, safety chec
 - Onboarding and consent gate
 - Dashboard
 - Journal entry with native keyboard dictation support
-- Inner Council result
+- Guide response or support-only view
 - Feedback type and optional note
-- Embodiment Gate save
+- Add, skip, edit or remove a choice
 - Saved session detail
 - Patterns
 - Settings and privacy controls

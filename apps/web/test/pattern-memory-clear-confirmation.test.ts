@@ -9,5 +9,6 @@ test("pattern memory clear confirmation starts unarmed", () => {
 
 test("pattern memory clear confirmation explains future-use impact before submit", () => {
   assert.equal(readPatternMemoryClearButtonLabel(true), "Confirm clear")
-  assert.match(readPatternMemoryClearHelperText(true), /turns pattern memory off/)
+  assert.match(readPatternMemoryClearHelperText(true), /preference stays the same/)
+  assert.doesNotMatch(readPatternMemoryClearHelperText(true), /turns pattern memory off/)
 })

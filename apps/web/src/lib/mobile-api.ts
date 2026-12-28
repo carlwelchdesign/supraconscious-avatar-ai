@@ -1,6 +1,6 @@
 import { OPTIONAL_PILOT_CONSENTS, PILOT_CONSENT_VERSION, REQUIRED_PILOT_CONSENTS, hasRequiredPilotConsents } from "@inner-avatar/auth/consent"
 import { SUPPORTED_LANGUAGE_DETAILS, SUPPORTED_LANGUAGES, resolveSupportedLanguage } from "@inner-avatar/types/language"
-import { DOCTRINE_CONTRACT, DIMENSION_CONTRACT } from "@inner-avatar/ai"
+import { DOCTRINE_CONTRACT, DIMENSION_CONTRACT, isGroundedSession } from "@inner-avatar/ai"
 import { ONBOARDING_CONSENT_ITEMS } from "./onboarding-consent-copy"
 
 type MobileUser = {
@@ -101,9 +101,18 @@ export function buildMobileConsentState(records: ConsentRecord[]) {
   }
 }
 
+type LinkedSessionState = {
+  status?: string
+  safetySnapshot?: unknown
+  responseMode?: string
+  disabledAt?: Date | null
+}
+
 type MobileSavedSessionDetailInput = {
   id: string
   status: string
+  responseMode?: string
+  safetySnapshot?: unknown
   sourceMode: string
   createdAt: Date | string
   journalEntry: {
@@ -120,7 +129,7 @@ type MobileSavedSessionDetailInput = {
       integrationStep?: string | null
       closingLine?: string | null
     } | null
-    reflectionSession?: {
+    reflectionSession?: LinkedSessionState & {
       id: string
       dimensions: Array<{
         id: string
@@ -180,13 +189,17 @@ export function mobileReflectionSessionRow(input: {
   id: string
   status: string
   createdAt: Date
+  responseMode?: string
+  safetySnapshot?: unknown
+  choice?: MobileSavedSessionDetailInput["embodimentGateResponses"][number] | null
+  feedback?: MobileSavedSessionDetailInput["feedback"]
   journalEntry: Omit<MobileSavedSessionDetailInput["journalEntry"], "reflectionSession">
   dimensions?: NonNullable<MobileSavedSessionDetailInput["journalEntry"]["reflectionSession"]>["dimensions"]
   corrections?: NonNullable<MobileSavedSessionDetailInput["journalEntry"]["reflectionSession"]>["corrections"]
 }): MobileSavedSessionDetailInput & { createdAt: Date } {
   return {
     id: input.id,
-    status: input.status,
+    status: isGroundedSession(input) ? "grounded" : input.status,
     createdAt: input.createdAt,
     sourceMode: "none",
     journalEntry: {
@@ -195,12 +208,21 @@ export function mobileReflectionSessionRow(input: {
     },
     messages: [],
     synthesis: null,
-    feedback: [],
-    embodimentGateResponses: [],
+    feedback: input.feedback ?? [],
+    embodimentGateResponses: input.choice ? [input.choice] : [],
   }
 }
 
+function mobileSavedStatus(session: MobileSavedSessionSummaryInput) {
+  const linked = session.journalEntry.reflectionSession
+  if (isGroundedSession(session) || isGroundedSession(linked)) return "grounded"
+  if (linked?.disabledAt) return "disabled"
+  if (linked?.status && linked.status !== "completed") return linked.status
+  return session.status
+}
+
 export function buildMobileSavedSessionResponse(session: MobileSavedSessionDetailInput) {
+  const status = mobileSavedStatus(session)
   const selectedSources = (session.generationTraces ?? [])
     .filter((trace) => trace.validationStatus === "selected")
     .map((trace) => buildMobileSourceSummary(trace))
@@ -208,7 +230,8 @@ export function buildMobileSavedSessionResponse(session: MobileSavedSessionDetai
   return {
     session: {
       id: session.id,
-      status: session.status,
+      status,
+      allowReflectiveFlow: status === "completed",
       sourceMode: session.sourceMode,
       createdAt: serializeDate(session.createdAt),
       journalEntry: {
@@ -308,6 +331,8 @@ export function buildMobileDashboardResponse(input: {
 type MobileSavedSessionSummaryInput = {
   id: string
   status: string
+  responseMode?: string
+  safetySnapshot?: unknown
   sourceMode: string
   createdAt: Date | string
   journalEntry: {
@@ -315,6 +340,7 @@ type MobileSavedSessionSummaryInput = {
     rawText: string
     inputMode: string
     createdAt: Date | string
+    reflectionSession?: LinkedSessionState | null
   }
   synthesis: {
     integratorQuestion: string
@@ -333,7 +359,7 @@ export function buildMobileSavedSessionsResponse(sessions: MobileSavedSessionSum
 export function buildMobileSavedSessionSummary(session: MobileSavedSessionSummaryInput) {
   return {
     id: session.id,
-    status: session.status,
+    status: mobileSavedStatus(session),
     sourceMode: session.sourceMode,
     createdAt: serializeDate(session.createdAt),
     journalEntry: {
@@ -462,7 +488,7 @@ function readThresholdPromptTranslationKey(prompt: MobileThresholdPromptForTrans
 
 function readLatestConsentGrant(records: ConsentRecord[], type: string) {
   const latest = records.find((record) => record.consentType === type)
-  return latest?.granted ?? false
+  return latest?.consentVersion === PILOT_CONSENT_VERSION && latest.granted
 }
 
 function serializeDate(value: Date | string) {

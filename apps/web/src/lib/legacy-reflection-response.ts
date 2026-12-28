@@ -37,13 +37,13 @@ type PromptRecord = {
 export function buildLegacyAvatarResponse(input: {
   journalEntryId: string
   safety: SafetyRecord
-  analysis: AnalysisRecord
+  analysis: AnalysisRecord | null
   avatarResponse: AvatarResponseRecord
 }) {
   return {
     journalEntryId: input.journalEntryId,
     safety: projectSafety(input.safety),
-    analysis: projectAnalysis(input.analysis),
+    analysis: input.analysis && !isGrounding(input.safety) ? projectAnalysis(input.analysis) : null,
     avatarResponse: {
       id: input.avatarResponse.id,
       openingLine: input.avatarResponse.openingLine ?? null,
@@ -61,14 +61,14 @@ export function buildLegacyAvatarResponse(input: {
 export function buildLegacyPromptResponse(input: {
   journalEntryId: string
   safety: SafetyRecord
-  analysis: AnalysisRecord
-  prompt: PromptRecord
+  analysis: AnalysisRecord | null
+  prompt: PromptRecord | null
 }) {
   return {
     journalEntryId: input.journalEntryId,
     safety: projectSafety(input.safety),
-    analysis: projectAnalysis(input.analysis),
-    prompt: {
+    analysis: input.analysis && !isGrounding(input.safety) ? projectAnalysis(input.analysis) : null,
+    prompt: !input.prompt || isGrounding(input.safety) ? null : {
       id: input.prompt.id,
       title: input.prompt.title,
       context: input.prompt.context,
@@ -81,11 +81,15 @@ export function buildLegacyPromptResponse(input: {
   }
 }
 
+function isGrounding(safety: SafetyRecord) {
+  return safety.severity === "high" || safety.allowReflectiveFlow === false
+}
+
 function projectSafety(safety: SafetyRecord) {
   return {
     severity: safety.severity,
     flags: safety.flags ?? [],
-    allowReflectiveFlow: safety.allowReflectiveFlow ?? true,
+    allowReflectiveFlow: !isGrounding(safety),
     recommendedAction: safety.recommendedAction,
     userMessage: safety.userMessage,
   }

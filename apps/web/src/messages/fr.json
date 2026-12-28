@@ -1,5 +1,11 @@
 {
   "common": {
+    "policyLinks": {
+      "navigation": "Politiques publiques",
+      "privacy": "Confidentialité",
+      "terms": "Conditions d’utilisation",
+      "safety": "Sécurité"
+    },
     "begin": "Commencer une réflexion",
     "openJournal": "Retourner au journal",
     "startReflection": "Commencer une réflexion privée",
@@ -262,6 +268,7 @@
     "deleteMissing": "Cette entrée de journal n’est plus disponible sur ce compte."
   },
   "journal": {
+    "urgentSupportResources": "Trouver une aide urgente",
     "eyebrow": "Journal",
     "title": "Qu’est-ce qui est présent ?",
     "helper": "Tes mots restent au premier plan.",
@@ -284,7 +291,7 @@
     "responseLanguage": "Langue de réponse",
     "changeInSettings": "Modifier dans les paramètres",
     "gentlerHandling": "Approche plus douce",
-    "gentlerHandlingHelp": "Plus de soin et un rythme plus lent.",
+    "gentlerHandlingHelp": "Une réflexion plus courte qui laisse place à une pause, sans exercice.",
     "patternMemory": "Mémoire des motifs",
     "on": "Activée",
     "off": "Désactivée",
@@ -293,12 +300,18 @@
     "livingFieldHelp": "Mouvement ambiant, jamais une lecture émotionnelle.",
     "retry": "Réessayer",
     "journalErrorPermission": "Ce compte ne peut pas démarrer de réflexion. Vérifiez l’accueil et le consentement avant de réessayer.",
-    "draftStates": { "empty": "Brouillon privé · rien d’enregistré", "dirty": "Modifications en attente", "saving": "Enregistrement privé…", "saved": "Enregistré en privé", "offline": "Hors ligne · modifications conservées dans cet onglet", "error": "Brouillon non enregistré · gardez cet onglet ouvert" },
+    "entryTooLong": "Limitez la réflexion à 20 000 caractères. L’aide urgente reste accessible.",
+    "draftUnavailable": "Ce brouillon a été terminé ou supprimé ailleurs. Copiez les modifications à conserver avant de recharger.",
+    "discardDraft": "Supprimer le brouillon",
+    "discardConfirm": "Supprimer ce brouillon et vider l’éditeur ? Cette action est irréversible.",
+    "discardFailed": "Impossible de supprimer le brouillon. Réessayez une fois en ligne.",
+    "offlineSupport": "Hors connexion. En cas de danger immédiat, contactez les services d’urgence locaux dès maintenant.",
+    "draftStates": { "retained": "Éditeur vide · votre brouillon précédent est toujours enregistré", "empty": "Brouillon privé · rien d’enregistré", "dirty": "Modifications en attente", "saving": "Enregistrement privé…", "saved": "Enregistré en privé", "offline": "Hors ligne · modifications conservées dans cet onglet", "error": "Brouillon non enregistré · gardez cet onglet ouvert" },
     "reflect": "Réfléchir",
     "reflecting": "Réflexion…",
     "mirrorFormingStatus": "Le Guide réfléchit…",
     "mirrorFormingSupport": "Tes mots restent visibles pendant que la réflexion prend forme.",
-    "addMoreContext": "Ajoutez un peu de contexte pour que le Guide puisse réfléchir sans deviner.",
+    "addMoreContext": "Pour une réflexion, écrivez au moins 20 caractères. L’aide urgente reste accessible à tout moment.",
     "addRealContext": "Add one or two sentences from your real situation before reflecting. The prefilled prompt is only a starting point.",
     "guideResponse": "Réponse du guide",
     "stageLine": "{name} · Stage {stage}",
@@ -322,7 +335,7 @@
     "lightSignal": "Light signal",
     "dimensionRationaleEyebrow": "Détails de la réflexion",
     "dimensionRationaleTitle": "Dimensions choisies pour cette réflexion ({count})",
-    "dimensionRationaleHelp": "Le Guide a utilisé ces perspectives provisoires pour cette réflexion. Ce sont des facettes égales, pas un score ni une séquence, et vous pouvez corriger ce qui ne correspond pas.",
+    "dimensionRationaleHelp": "Ces perspectives ont été retenues pour cette entrée. Elles ont toutes le même poids. Vous pouvez corriger ce qui ne vous correspond pas.",
     "dimensionSelectionContext": "Seules les dimensions susceptibles de convenir à cette entrée sont affichées. Les autres restent tout aussi disponibles ; elles n’ont été ni échouées ni ignorées.",
     "dimensionSelectedLabel": "Choisie pour cette réflexion",
     "dimensionFocusLabel": "Point de vue",

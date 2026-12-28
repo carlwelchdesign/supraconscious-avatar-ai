@@ -47,7 +47,7 @@ const REASON_SIGNAL_MAP: Readonly<Record<string, PublicDimensionSignal>> = {
   protective_signal: "protection_or_risk",
   identity_or_role_signal: "identity_or_role",
   possibility_signal: "possibility_or_capacity",
-  protection_capacity_pair: "possibility_or_capacity",
+  protection_capacity_pair: "protection_or_risk",
   choice_authorship: "choice_and_agency",
   embodied_action_signal: "body_or_action",
   prior_user_preference: "prior_preference",

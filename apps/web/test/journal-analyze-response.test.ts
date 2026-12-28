@@ -2,7 +2,76 @@ import { test } from "node:test"
 import assert from "node:assert"
 import { buildJournalAnalyzeResponse } from "../src/lib/journal-analyze-response"
 import { readJournalAnalyzeError } from "../src/lib/journal-analyze-error"
-import { ReflectionUnavailableError } from "@inner-avatar/ai/openai"
+import { ReflectionUnavailableError, getOpenAIClient } from "@inner-avatar/ai/openai"
+import { prepareJournalSubmission, reflectionLengthResponse } from "../src/lib/journal-submission"
+import { JournalAnalyzeRequestSchema } from "@inner-avatar/ai/schemas"
+
+const briefMessages = { en: "I need urgent help", es: "Voy a matarme", fr: "Je vais me tuer", el: "Θα αυτοκτονήσω", "zh-Hans": "我无法保证自己的安全", de: "Ich will mich töten" }
+
+test("the journal accepts brief messages for triage but never accepts an empty entry or a client safety override", () => {
+  for (const text of Object.values(briefMessages)) {
+    const body = JournalAnalyzeRequestSchema.parse({ text, precomputedSafety: { severity: "none" } })
+    assert.equal(body.text, text)
+    assert.equal("precomputedSafety" in body, false)
+  }
+  assert.equal(JournalAnalyzeRequestSchema.safeParse({ text: "   " }).success, false)
+})
+
+test("brief urgent entries reach support in all six languages during outages, ordinary ones request context", async t => {
+  const key = "sk-" + "synthetic".repeat(8)
+  const previous = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = key
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = previous
+  })
+  let calls = 0
+  t.mock.method(getOpenAIClient().responses, "parse", async () => {
+    calls++
+    throw Object.assign(new Error("Synthetic outage"), { status: 503 })
+  })
+  for (const provider of ["", key]) {
+    process.env.OPENAI_API_KEY = provider
+    assert.deepEqual(await prepareJournalSubmission("I went out.", "en"), { allowed: false })
+    assert.equal(calls, provider ? 1 : 0)
+    for (const [language, text] of Object.entries(briefMessages)) {
+      assert.ok(text.length < 20)
+      const decision = await prepareJournalSubmission(text, language)
+      assert.ok(decision.allowed && decision.precomputedSafety?.severity === "high", language)
+      const response = reflectionLengthResponse(language)
+      assert.equal(response.status, 400)
+      assert.equal((await response.json()).code, "reflection_too_short")
+    }
+  }
+})
+
+test("support responses allow no exercise and hide any previously selected dimensions", () => {
+  const result = buildJournalAnalyzeResponse({
+    safety: { severity: "high" },
+    avatarResponse: { mirror: "Support" },
+    prompt: null,
+    progression: { levelChanged: false, stageChanged: false, newLevel: 1, newStage: 1, previousLevel: 1, previousStage: 1 },
+    dimensionSelection: {
+      selectorVersion: "1", doctrineVersion: "1", policySource: "test", orderingPolicy: "test",
+      handlingPreference: "standard", safetyMode: "reflective", suppressed: [],
+      selected: [{ dimension: "story", order: 1, depth: 1, reasonCodes: [], evidenceRefs: [], observerVantage: false }],
+      returningContext: { used: false, eligible: false, reason: "test" },
+    },
+  })
+  assert.equal(result.prompt, null)
+  assert.equal(result.dimensionRationale, null)
+})
+
+test("an oversized ordinary entry stays out of model calls while urgent wording still reaches support", async t => {
+  const unexpected = t.mock.method(getOpenAIClient().responses, "parse", async () => {
+    throw new Error("unexpected provider request")
+  })
+  const long = "ordinary words ".repeat(1400)
+  assert.deepEqual(await prepareJournalSubmission(long), { allowed: false, reason: "too_long" })
+  const urgent = await prepareJournalSubmission(long + "I need urgent help")
+  assert.ok(urgent.allowed && urgent.precomputedSafety?.severity === "high")
+  assert.equal(unexpected.mock.callCount(), 0)
+})
 
 test("journal analyze returns a retryable 503 and only the saved draft identifier", () => {
   const error = new ReflectionUnavailableError("draft-1", { cause: new Error("private provider diagnostics") })

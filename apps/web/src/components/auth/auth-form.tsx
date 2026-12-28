@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl"
 import { useActionState } from "react"
 import { Loader2, ArrowRight } from "lucide-react"
 import type { AuthActionState } from "@inner-avatar/auth/actions"
+import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
 import { TurnstileWidget } from "./turnstile-widget"
 
 type AuthFormProps = {
@@ -16,6 +17,7 @@ type AuthFormProps = {
 
 export function AuthForm({ mode, action, defaultEmail = "", nextPath = "" }: AuthFormProps) {
   const t = useTranslations("auth")
+  const policyLinks = useTranslations("common.policyLinks")
   const [state, formAction, isPending] = useActionState(action, {})
   const isRegister = mode === "register"
   const alternateHref = buildAlternateHref(isRegister ? "/login" : "/register", defaultEmail, nextPath)
@@ -40,6 +42,17 @@ export function AuthForm({ mode, action, defaultEmail = "", nextPath = "" }: Aut
             ? t("registerSubtitle")
             : t("loginSubtitle")}
         </p>
+        {isRegister && (
+          <PublicPolicyLinks
+            labels={{
+              navigation: policyLinks("navigation"),
+              privacy: policyLinks("privacy"),
+              terms: policyLinks("terms"),
+              safety: policyLinks("safety"),
+            }}
+            className="mt-3 flex justify-center text-[var(--text-secondary)]"
+          />
+        )}
       </div>
 
       <div className="space-y-3">

@@ -1,4 +1,5 @@
-import { JournalAnalyzeRequestSchema, runActiveReflection } from "@inner-avatar/ai"
+import { isFounderCalibrationUser, JournalAnalyzeRequestSchema, runActiveReflection } from "@inner-avatar/ai"
+import { prepareJournalSubmission, reflectionLengthResponse } from "@/lib/journal-submission"
 import { buildJournalAnalyzeResponse } from "@/lib/journal-analyze-response"
 import { getJournalAccessError, requireJournalAccessUser } from "@/lib/journal-access"
 import { readJournalAnalyzeError } from "@/lib/journal-analyze-error"
@@ -10,6 +11,10 @@ export async function POST(request: Request) {
     const user = await requireJournalAccessUser()
     language = user.preferredLanguage
     const body = JournalAnalyzeRequestSchema.parse(await request.json())
+    const submission = await prepareJournalSubmission(body.text, language)
+    if (!submission.allowed) return reflectionLengthResponse(language, submission.reason)
+    const calibrationScenario = body.calibrationScenario !== "freeform" && !submission.precomputedSafety &&
+      await isFounderCalibrationUser(user.email) ? body.calibrationScenario : "freeform"
     const result = await runActiveReflection({
       id: user.id,
       avatarTone: user.avatarTone,
@@ -23,7 +28,8 @@ export async function POST(request: Request) {
       draftId: body.draftId,
       inputMode: body.inputMode,
       handlingPreference: body.handlingPreference,
-      calibrationScenario: body.calibrationScenario,
+      calibrationScenario,
+      precomputedSafety: submission.precomputedSafety,
       requestId: request.headers.get("x-request-id") ?? undefined,
     })
 

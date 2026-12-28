@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ArrowRight, BookOpen } from "lucide-react"
-import { runFounderCalibrationJournalReadiness } from "@inner-avatar/ai"
+import { canRespondToSession, isGroundedSession, runFounderCalibrationJournalReadiness } from "@inner-avatar/ai"
 import { prisma } from "@inner-avatar/db"
 import { formatWebDayOfMonth, formatWebMonthDay, formatWebShortMonth, getAppHour } from "@/lib/date-format"
 import { requireJournalAccessPageUser } from "@/lib/journal-access"
@@ -16,6 +16,15 @@ export default async function DashboardPage({
   const query = await searchParams
   const currentLanguage = await resolveWebLanguage(user.preferredLanguage)
 
+  const feedbackQuery = {
+    where: { userId: user.id },
+    select: { id: true, feedbackType: true, note: true },
+  } as const
+  const reviewQuery = {
+    orderBy: { reviewedAt: "desc" },
+    take: 1,
+    select: { label: true, severity: true, metadata: true },
+  } as const
   const [entryCount, patternCount, recentEntries, founderReadiness] = await Promise.all([
     prisma.journalEntry.count({ where: { userId: user.id, isDraft: false } }),
     prisma.patternMemory.count({ where: { userId: user.id, active: true } }),
@@ -27,15 +36,18 @@ export default async function DashboardPage({
         avatarResponse: true,
         councilSession: {
           select: {
-            sourceMode: true,
-            safetySnapshot: true,
-            feedback: { select: { id: true, feedbackType: true, note: true } },
-            embodimentGateResponses: { select: { id: true } },
-            qualityReviews: {
-              orderBy: { reviewedAt: "desc" },
-              take: 1,
-              select: { label: true, severity: true, metadata: true },
-            },
+            sourceMode: true, status: true, safetySnapshot: true,
+            feedback: feedbackQuery,
+            embodimentGateResponses: { where: { userId: user.id }, take: 1, select: { id: true } },
+            qualityReviews: reviewQuery,
+          },
+        },
+        reflectionSession: {
+          select: {
+            responseMode: true, status: true, safetySnapshot: true, disabledAt: true,
+            feedback: feedbackQuery,
+            choice: { select: { userId: true } },
+            qualityReviews: reviewQuery,
           },
         },
       },
@@ -323,29 +335,33 @@ export default async function DashboardPage({
                 : entry.rawText
               const reflection = entry.avatarResponse?.mirror
               const pattern = entry.avatarResponse?.patternName
-              const safety = entry.councilSession?.safetySnapshot as { severity?: string } | undefined
-              const feedbackTypes = entry.councilSession?.feedback.map((item) => item.feedbackType) ?? []
-              const hasFeedback = Boolean(entry.councilSession?.feedback.length)
-              const hasFeedbackNote = Boolean(entry.councilSession?.feedback.some((item) => item.note?.trim()))
+              const session = entry.councilSession ?? entry.reflectionSession
+              const grounded = isGroundedSession(entry.councilSession) || isGroundedSession(entry.reflectionSession)
+              const hasChoice = entry.councilSession
+                ? Boolean(entry.councilSession.embodimentGateResponses.length)
+                : entry.reflectionSession?.choice?.userId === user.id
+              const feedbackTypes = session?.feedback.map((item) => item.feedbackType) ?? []
+              const hasFeedback = Boolean(session?.feedback.length)
+              const hasFeedbackNote = Boolean(session?.feedback.some((item) => item.note?.trim()))
               const founderFeedbackSummary = founderCalibrationMode
                 ? readFounderFeedbackSummary({ hasFeedback, hasFeedbackNote }, dashboard)
                 : null
-              const review = entry.councilSession?.qualityReviews[0]
+              const review = session?.qualityReviews[0]
               const founderReviewSummary = founderCalibrationMode
                 ? readFounderReviewSummary({ reviewLabel: review?.label, reviewSeverity: review?.severity }, dashboard)
                 : null
               const reviewMetadata = review?.metadata as { feedbackDisposition?: string } | null | undefined
               const reportedForReview = feedbackTypes.some((type) => ["not_accurate", "too_intense", "unclear", "unsupported_source"].includes(type))
               const statuses = [
-                entry.councilSession?.embodimentGateResponses.length ? dashboard.gateSaved : entry.councilSession ? dashboard.gateOpen : null,
-                hasFeedback ? dashboard.feedbackSubmitted : entry.councilSession ? dashboard.feedbackNeeded : null,
+                hasChoice && !grounded ? messages.journal.gateCrossed : null,
+                hasFeedback ? dashboard.feedbackSubmitted : founderCalibrationMode && !grounded && canRespondToSession(session) ? dashboard.feedbackNeeded : null,
                 founderCalibrationMode && hasFeedbackNote ? dashboard.noteAdded : null,
-                reportedForReview && !reviewMetadata?.feedbackDisposition ? dashboard.needsFollowUp : null,
+                entry.councilSession && reportedForReview && !reviewMetadata?.feedbackDisposition ? dashboard.needsFollowUp : null,
                 review?.severity === "pilot_blocker" ? dashboard.needsAttention : null,
                 reviewMetadata?.feedbackDisposition === "cleared" ? dashboard.resolved : null,
                 reviewMetadata?.feedbackDisposition === "blocked" ? dashboard.needsAttention : null,
                 entry.councilSession?.sourceMode === "rag" ? dashboard.sourceGrounded : null,
-                safety?.severity && safety.severity !== "none" ? dashboard.safetyGrounded : null,
+                grounded ? dashboard.safetyGrounded : null,
               ].filter(Boolean)
 
               return (
@@ -361,7 +377,7 @@ export default async function DashboardPage({
                   {/* Date column */}
                   <div className="flex-shrink-0 w-14 pt-0.5 text-center">
                     <p className="font-display text-[28px] font-light leading-none text-[var(--clay)]">
-                      {formatWebDayOfMonth(entry.createdAt)}
+                      {formatWebDayOfMonth(entry.createdAt, currentLanguage)}
                     </p>
                     <p className="text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--plum-soft)] mt-0.5">
                       {formatWebShortMonth(entry.createdAt, currentLanguage)}

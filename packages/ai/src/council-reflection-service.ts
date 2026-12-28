@@ -17,13 +17,14 @@ import { readFounderCalibrationScenario, type FounderCalibrationScenario } from 
 import {
   DIMENSION_SELECTOR_VERSION,
   selectDimensions,
+  visibleDimensions,
   type DimensionHandlingPreference,
   type DimensionSelection,
 } from "./dimension-selection.js"
 import { DOCTRINE_CONTRACT_VERSION } from "./doctrine-contract.js"
 import { FOUNDER_CONTEXT_APPROVED_CHECKSUMS } from "./founder-context-registry.js"
 import type { SafetyCheck } from "./schemas.js"
-import { localAiCopy, resolveResponseLanguage, type ResponseLanguage } from "@inner-avatar/ai/response-language"
+import { resolveResponseLanguage, type ResponseLanguage } from "@inner-avatar/ai/response-language"
 import {
   buildGenerationTraceLangSmithMetadata,
   recordLangSmithEvent,
@@ -33,6 +34,8 @@ import {
 import { emitPilotEvent, hashPilotInput } from "./pilot-events.js"
 import { prisma } from "@inner-avatar/db"
 import { isRetryableReflectionProviderError, ReflectionUnavailableError } from "./openai.js"
+
+export class DraftUnavailableError extends Error {}
 
 export type CouncilReflectionUser = {
   id: string
@@ -46,6 +49,8 @@ export type CouncilReflectionUser = {
 
 export type CouncilReflectionInput = {
   text: string
+  /** Internal result from the server's submission check. Never accept this from the request body. */
+  precomputedSafety?: SafetyCheck
   draftId?: string
   preserveDraftUntilComplete?: boolean
   inputMode?: "text" | "voice"
@@ -82,6 +87,13 @@ export async function runCouncilReflection(user: CouncilReflectionUser, input: C
       where: { id: draftId, userId: user.id, isDraft: true },
       data: { rawText: input.text, inputMode },
     })
+    // A previous tab may already have discarded or completed the draft.
+    // A stale reference must not prevent access to immediate support.
+    if (draftId && updated && !updated.count) {
+      const safety = input.precomputedSafety ?? await classifyJournalSafety(input.text, resolveReflectionLanguage(user, input))
+      if (!shouldShortCircuitReflection(safety)) throw new DraftUnavailableError()
+      input = { ...input, precomputedSafety: safety }
+    }
     const entry = draftId && updated && updated.count === 1
       ? { id: draftId }
       : await prisma.journalEntry.create({
@@ -140,7 +152,7 @@ async function runCouncilReflectionInternal(
   })
 
   const safetyStart = Date.now()
-  const safety = await classifyJournalSafety(input.text, responseLanguage)
+  const safety = input.precomputedSafety ?? await classifyJournalSafety(input.text, responseLanguage)
   const safetyLatencyMs = Date.now() - safetyStart
   recordLangSmithEvent(langsmith, "safety_classified", {
     requestId: input.requestId,
@@ -183,7 +195,6 @@ async function runCouncilReflectionInternal(
       handlingPreference: resolveDimensionHandlingPreference(user, input),
       preferredIntensity: user.intensityLevel,
     })
-    const copy = localAiCopy(responseLanguage)
     const grounding = buildCrisisGroundingContent(safety, responseLanguage)
     const avatarResponse = await prisma.avatarResponse.create({
       data: {
@@ -198,23 +209,17 @@ async function runCouncilReflectionInternal(
       },
     })
 
-    const prompt = await prisma.generatedPrompt.create({
-      data: {
-        userId: user.id,
-        journalEntryId: journalEntry.id,
-        level: 1,
-        title: copy.prompt.title,
-        context: copy.prompt.context,
-        materials: copy.prompt.materialsAndPreparation,
-        execution: copy.prompt.execution,
-        integration: copy.prompt.integration,
-        targetPattern: copy.groundingPattern.toLowerCase(),
-      },
-    })
+    const reflectionSession = await persistV2ReflectionSession(
+      user.id,
+      journalEntry.id,
+      safety,
+      dimensionSelection,
+    )
 
     await prisma.generationTrace.create({
       data: {
         userId: user.id,
+        reflectionSessionId: reflectionSession.id,
         traceType: "safety",
         inputHash: hashPilotInput(input.text),
         outputJson: {
@@ -232,12 +237,6 @@ async function runCouncilReflectionInternal(
       },
     })
 
-    const reflectionSession = await persistV2ReflectionSession(
-      user.id,
-      journalEntry.id,
-      safety,
-      dimensionSelection,
-    )
     await persistDimensionSelectionTrace(user.id, journalEntry.id, input.text, dimensionSelection, reflectionSession.id)
 
     await emitPilotEvent({
@@ -257,7 +256,7 @@ async function runCouncilReflectionInternal(
       safety,
       analysis: null,
       avatarResponse,
-      prompt,
+      prompt: null,
       progression: unchangedProgression(user),
       dimensionSelection,
       reflectionSessionId: reflectionSession.id,
@@ -312,10 +311,14 @@ async function runCouncilReflectionInternal(
       tone: user.avatarTone,
       intensity: user.intensityLevel,
       language: responseLanguage,
+      dimensionSelection,
     }),
-    generateSymbolicPrompt(analysis, safety, responseLanguage),
+    dimensionSelection.safetyMode === "reflective"
+      ? generateSymbolicPrompt(analysis, safety, responseLanguage, { journalEntry: input.text, dimensionSelection })
+      : null,
   ])
 
+  const visibleSelection = visibleDimensions(dimensionSelection, avatar.mirror, safety)
   const [avatarResponse, generatedPrompt, storedAnalysis] = await Promise.all([
     prisma.avatarResponse.create({
       data: {
@@ -330,9 +333,7 @@ async function runCouncilReflectionInternal(
         closingLine: avatar.closingLine,
       },
     }),
-    prisma.generatedPrompt.create({
-      data: buildPromptData(user.id, journalEntry.id, prompt),
-    }),
+    prompt ? prisma.generatedPrompt.create({ data: buildPromptData(user.id, journalEntry.id, prompt) }) : null,
     prisma.entryAnalysis.create({
       data: buildAnalysisData(user.id, journalEntry.id, analysis),
     }),
@@ -343,7 +344,7 @@ async function runCouncilReflectionInternal(
     user.id,
     journalEntry.id,
     safety,
-    dimensionSelection,
+    visibleSelection,
     {
       synthesisStatement: avatar.mirror,
       socraticQuestion: avatar.socraticQuestion,
@@ -363,7 +364,7 @@ async function runCouncilReflectionInternal(
     avatarResponse,
     prompt: generatedPrompt,
     progression,
-    dimensionSelection,
+    dimensionSelection: visibleSelection,
     reflectionSessionId: reflectionSession.id,
   }
 }
@@ -390,7 +391,10 @@ function unchangedProgression(user: CouncilReflectionUser) {
   }
 }
 
-function resolveDimensionHandlingPreference(user: CouncilReflectionUser, input: CouncilReflectionInput): DimensionHandlingPreference {
+export function resolveDimensionHandlingPreference(
+  user: Pick<CouncilReflectionUser, "avatarTone" | "intensityLevel">,
+  input: Pick<CouncilReflectionInput, "handlingPreference">,
+): DimensionHandlingPreference {
   if (input.handlingPreference) return input.handlingPreference
   if (user.avatarTone.toLowerCase().includes("gentle") || user.intensityLevel <= 2) return "gentler"
   return "standard"
@@ -619,7 +623,16 @@ async function runCouncilMode(
     latencyMs: councilLatencyMs,
     calibrationScenario,
   })
-  const prompt = await generateSymbolicPrompt(analysis, safety, responseLanguage)
+  const dimensionSelection = selectDimensions({
+    text: input.text,
+    safety,
+    analysis,
+    handlingPreference: resolveDimensionHandlingPreference(user, input),
+    preferredIntensity: user.intensityLevel,
+  })
+  const prompt = dimensionSelection.safetyMode === "reflective"
+    ? await generateSymbolicPrompt(analysis, safety, responseLanguage, { journalEntry: input.text, dimensionSelection })
+    : null
   const storedAnalysis = await prisma.entryAnalysis.create({
     data: buildAnalysisData(user.id, journalEntry.id, analysis),
   })
@@ -773,9 +786,7 @@ async function runCouncilMode(
         closingLine: councilRun.synthesis.closingLine,
       },
     }),
-    prisma.generatedPrompt.create({
-      data: buildPromptData(user.id, journalEntry.id, prompt),
-    }),
+    prompt ? prisma.generatedPrompt.create({ data: buildPromptData(user.id, journalEntry.id, prompt) }) : null,
     maybeUpdateMemory(user, journalEntry.id, analysis),
   ])
 

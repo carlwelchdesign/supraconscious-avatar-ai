@@ -1,5 +1,11 @@
 {
   "common": {
+    "policyLinks": {
+      "navigation": "Public policies",
+      "privacy": "Privacy",
+      "terms": "Terms",
+      "safety": "Safety"
+    },
     "begin": "Start reflecting",
     "openJournal": "Return to your journal",
     "startReflection": "Start a private reflection",
@@ -262,6 +268,7 @@
     "deleteMissing": "That journal entry is no longer available on this account."
   },
   "journal": {
+    "urgentSupportResources": "Find urgent support resources",
     "eyebrow": "Journal",
     "title": "What is present?",
     "helper": "Your words stay primary.",
@@ -284,7 +291,7 @@
     "responseLanguage": "Response language",
     "changeInSettings": "Change in settings",
     "gentlerHandling": "Gentler handling",
-    "gentlerHandlingHelp": "Extra care and a slower pace.",
+    "gentlerHandlingHelp": "A shorter reflection with room to pause and no exercise.",
     "patternMemory": "Pattern memory",
     "on": "On",
     "off": "Off",
@@ -293,12 +300,18 @@
     "livingFieldHelp": "Ambient motion, never an emotion reading.",
     "retry": "Try again",
     "journalErrorPermission": "This account does not have permission to start a reflection. Review onboarding and consent before trying again.",
-    "draftStates": { "empty": "Private draft · nothing saved yet", "dirty": "Changes waiting to save", "saving": "Saving privately…", "saved": "Saved privately", "offline": "Offline · changes remain in this tab", "error": "Draft not saved · keep this tab open" },
+    "entryTooLong": "For a reflection, shorten this entry to 20,000 characters or fewer. Urgent support remains available.",
+    "draftUnavailable": "This draft was completed or discarded elsewhere. Copy any changes you want to keep before reloading.",
+    "discardDraft": "Discard draft",
+    "discardConfirm": "Discard this draft and clear the editor? This cannot be undone.",
+    "discardFailed": "Couldn’t discard the draft. Try again when connected.",
+    "offlineSupport": "You’re offline. In immediate danger, contact local emergency services now.",
+    "draftStates": { "retained": "Editor cleared · your previous draft is still saved", "empty": "Private draft · nothing saved yet", "dirty": "Changes waiting to save", "saving": "Saving privately…", "saved": "Saved privately", "offline": "Offline · changes remain in this tab", "error": "Draft not saved · keep this tab open" },
     "reflect": "Reflect",
     "reflecting": "Reflecting…",
     "mirrorFormingStatus": "Your reflection is taking shape…",
     "mirrorFormingSupport": "Your words remain visible while the reflection takes shape.",
-    "addMoreContext": "Add a little more context—one or two sentences is enough to help the Guide stay close to what you mean.",
+    "addMoreContext": "For a reflection, write at least 20 characters. You can open urgent support at any time.",
     "addRealContext": "Add one or two sentences from your real situation before reflecting. The prefilled prompt is only a starting point.",
     "guideResponse": "A reflection from your Guide",
     "stageLine": "{name} · Stage {stage}",
@@ -322,7 +335,7 @@
     "lightSignal": "Light signal",
     "dimensionRationaleEyebrow": "Reflection details",
     "dimensionRationaleTitle": "Dimensions selected for this reflection ({count})",
-    "dimensionRationaleHelp": "The Guide used these tentative lenses for this reflection. They are equal facets, not a score or sequence, and you can correct anything that does not fit.",
+    "dimensionRationaleHelp": "These perspectives were selected for this entry. Each carries equal weight. You can correct anything that feels off.",
     "dimensionSelectionContext": "Only dimensions that may fit this entry are shown. The others remain equally available; they were not failed or skipped.",
     "dimensionSelectedLabel": "Selected for this reflection",
     "dimensionFocusLabel": "Focus",

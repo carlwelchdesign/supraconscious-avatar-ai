@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft, ChevronDown } from "lucide-react"
+import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
+import { getWebMessages } from "@/lib/web-messages"
 
 export const metadata: Metadata = {
   title: "Try a sample reflection | Supraconscious",
@@ -61,6 +63,9 @@ export default function ReflectionDemoPage() {
             <p>The Guide offered a possibility. The writer decided what fit, added what was missing, and chose their own next step.</p>
           </div>
         </details>
+        <footer className="mt-8 border-t border-[var(--border-subtle)] pt-5">
+          <PublicPolicyLinks labels={getWebMessages("en").common.policyLinks} className="text-[var(--text-secondary)]" />
+        </footer>
       </div>
     </main>
   )

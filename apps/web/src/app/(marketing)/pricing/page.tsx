@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react"
 import { getCurrentUser } from "@inner-avatar/auth/session"
 import { isStripeConfigured } from "@inner-avatar/billing"
 import { getPricingPageContent, prisma, type PricingPageContent } from "@inner-avatar/db"
+import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
 import { resolveWebLanguage } from "@/lib/language"
 import { getWebMessages } from "@/lib/web-messages"
 import { startCheckoutAction } from "./actions"
@@ -16,7 +17,8 @@ export default async function PricingPage({
 }) {
   const user = await getCurrentUser()
   const language = await resolveWebLanguage(user?.preferredLanguage)
-  const pricing = await getPricingPageContent(prisma, getWebMessages(language).pricing)
+  const messages = getWebMessages(language)
+  const pricing = await getPricingPageContent(prisma, messages.pricing)
   const billingEnabled = isStripeConfigured()
 
   return (
@@ -138,6 +140,9 @@ export default async function PricingPage({
             </section>
           )})}
         </div>
+        <footer className="mt-10 border-t border-[var(--border-subtle)] pt-5">
+          <PublicPolicyLinks labels={messages.common.policyLinks} className="text-[var(--text-secondary)]" />
+        </footer>
       </div>
     </main>
   )

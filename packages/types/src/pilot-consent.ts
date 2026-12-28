@@ -1,4 +1,6 @@
-export const PILOT_CONSENT_VERSION = "pilot-readiness-v1"
+// Earlier clients could submit all required grants without individual choices.
+// Keep those records for history and ask returning writers to review once.
+export const PILOT_CONSENT_VERSION = "pilot-readiness-v2"
 
 export const REQUIRED_PILOT_CONSENTS = [
   "privacy_terms",

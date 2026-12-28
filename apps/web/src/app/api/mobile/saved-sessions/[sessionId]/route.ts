@@ -13,6 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ sessio
       where: {
         id: sessionId,
         userId: user.id,
+        journalEntry: { userId: user.id, isDraft: false },
       },
       include: {
         journalEntry: {
@@ -34,7 +35,7 @@ export async function GET(_request: Request, context: { params: Promise<{ sessio
             },
             reflectionSession: {
               select: {
-                id: true,
+                id: true, status: true, responseMode: true, safetySnapshot: true, disabledAt: true,
                 dimensions: {
                   where: { disabledAt: null },
                   orderBy: { displayOrder: "asc" },
@@ -46,7 +47,7 @@ export async function GET(_request: Request, context: { params: Promise<{ sessio
                   },
                 },
                 corrections: {
-                  where: { disabledAt: null, deletedAt: null },
+                  where: { userId: user.id, disabledAt: null, deletedAt: null },
                   orderBy: { createdAt: "asc" },
                   select: {
                     id: true,
@@ -81,7 +82,8 @@ export async function GET(_request: Request, context: { params: Promise<{ sessio
           },
         },
         feedback: {
-          orderBy: { createdAt: "desc" },
+          where: { userId: user.id },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           select: {
             id: true,
             feedbackType: true,
@@ -90,7 +92,8 @@ export async function GET(_request: Request, context: { params: Promise<{ sessio
           },
         },
         embodimentGateResponses: {
-          orderBy: { createdAt: "desc" },
+          where: { userId: user.id },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           select: {
             id: true,
             text: true,

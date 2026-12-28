@@ -36,6 +36,15 @@ test("journal access requires current required pilot consents", () => {
   if (!staleConsent.allowed) assert.equal(staleConsent.code, "consent_required")
 })
 
+test("automatically recorded v1 consents cannot substitute for explicit grants", () => {
+  const old = requiredConsentRecords("pilot-readiness-v1")
+  const user = { onboardingComplete: true }
+  assert.equal(evaluateJournalAccess(user, old).allowed, false)
+  const renewed = requiredConsentRecords().map(record => ({ ...record, createdAt: new Date("2026-02-01") }))
+  assert.equal(evaluateJournalAccess(user, [...renewed.slice(1), ...old]).allowed, false)
+  assert.equal(evaluateJournalAccess(user, [...renewed, ...old]).allowed, true)
+})
+
 test("journal access allows onboarded users with current required consent", () => {
   const decision = evaluateJournalAccess({ onboardingComplete: true }, requiredConsentRecords())
 

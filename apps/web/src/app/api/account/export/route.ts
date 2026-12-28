@@ -42,7 +42,7 @@ export async function GET() {
         analysis: true,
         avatarResponse: true,
         generatedPrompts: true,
-        embodimentGateResponses: true,
+        embodimentGateResponses: { where: { userId: user.id } },
       },
     }),
     prisma.patternMemory.findMany({ where: { userId: user.id }, include: { feedback: true } }),
@@ -51,8 +51,8 @@ export async function GET() {
       include: {
         messages: true,
         synthesis: true,
-        embodimentGateResponses: true,
-        feedback: true,
+        embodimentGateResponses: { where: { userId: user.id } },
+        feedback: { where: { userId: user.id } },
         generationTraces: {
           select: {
             id: true,
@@ -88,6 +88,7 @@ export async function GET() {
         doctrineVersion: true,
         dimensions: { orderBy: { displayOrder: "asc" } },
         guideSynthesis: true,
+        feedback: { where: { userId: user.id } },
         corrections: true,
         promptAssignments: {
           include: {

@@ -4,6 +4,6 @@ export function readPatternMemoryClearButtonLabel(armed: boolean) {
 
 export function readPatternMemoryClearHelperText(armed: boolean) {
   return armed
-    ? "This removes remembered signals and turns pattern memory off. Select Confirm clear to continue."
+    ? "This stops using existing signals. Your pattern memory preference stays the same. Turn it off separately to prevent new signals."
     : "Your journal entries will stay saved. Clearing removes remembered signals from future reflections."
 }

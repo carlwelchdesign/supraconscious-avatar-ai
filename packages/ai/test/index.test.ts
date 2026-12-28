@@ -4,6 +4,7 @@ import OpenAI from "openai"
 import { getOpenAIClient, isRetryableReflectionProviderError, ReflectionUnavailableError } from "@inner-avatar/ai/openai"
 import "./active-runtime-doctrine-guard.test.js"
 import "./curated-prompt-registry.test.js"
+import "./guide-handling.test.js"
 import "./v2-reflection-persistence.test.js"
 import { PILOT_CONSENT_VERSION } from "@inner-avatar/types/pilot-consent"
 import { languageInstruction } from "@inner-avatar/ai/response-language"
@@ -70,6 +71,7 @@ import {
   isLangSmithEnabled,
   isFounderCalibrationUser,
   resolveFounderCalibrationFilterFromInputs,
+  resolveFounderCalibrationUserFilter,
   resolveCouncilPromptTemplate,
   hasUsableSourceRightsGrant,
   isFounderCalibrationFeedbackNoteUseful,
@@ -497,7 +499,7 @@ test("v2 dimension corrections require an active selected dimension on the owned
     reflectionSession: {
       findFirst: async (args: { where: Record<string, unknown> }) => {
         ownedWhere = args.where
-        return { id: "reflection-1" }
+        return { id: "reflection-1", status: "completed", responseMode: "guide", journalEntry: { councilSession: null } }
       },
     },
     reflectionCorrection: {
@@ -518,6 +520,7 @@ test("v2 dimension corrections require an active selected dimension on the owned
     id: "reflection-1",
     userId: "user-1",
     disabledAt: null,
+    journalEntry: { userId: "user-1", isDraft: false },
     dimensions: { some: { dimension: "story", disabledAt: null } },
   })
   assert.equal((correction as { dimension: string }).dimension, "story")
@@ -2545,7 +2548,8 @@ test("founder participant filter prefers DB participants before env fallback", (
     envEmails: "",
   })
   assert.equal(fallbackFilter.mode, "fallback")
-  assert.deepEqual(fallbackFilter.where.email.notIn, ["demo@inner-avatar.ai"])
+  assert.deepEqual(fallbackFilter.where.email, { in: [] })
+  assert.match(fallbackFilter.warnings.join(" "), /no users/i)
 })
 
 test("founder calibration user check uses targeted DB lookup before fallback", async () => {
@@ -2587,12 +2591,27 @@ test("founder calibration user check uses targeted DB lookup before fallback", a
   const previousAllowlist = process.env.FOUNDER_CALIBRATION_EMAILS
   try {
     delete process.env.FOUNDER_CALIBRATION_EMAILS
-    assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), true)
+    assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), false)
     assert.equal(await isFounderCalibrationUser("demo@inner-avatar.ai", emptyClient), false)
 
     process.env.FOUNDER_CALIBRATION_EMAILS = "founder@example.test"
     assert.equal(await isFounderCalibrationUser("founder@example.test", emptyClient), true)
     assert.equal(await isFounderCalibrationUser("other@example.com", emptyClient), false)
+    assert.equal(await isFounderCalibrationUser("founder@example.test", pausedOnlyClient), false)
+    const paused = await resolveFounderCalibrationUserFilter({
+      founderCalibrationParticipant: {
+        findMany: async () => [],
+        count: async () => 1,
+      },
+    })
+    assert.deepEqual(paused.where.email, { in: [] })
+    const missing = async () => { throw Object.assign(new Error("Missing table"), { code: "P2021" }) }
+    const missingClient = { founderCalibrationParticipant: { findFirst: missing, findMany: missing } }
+    assert.equal(await isFounderCalibrationUser("other@example.com", missingClient), false)
+    assert.deepEqual((await resolveFounderCalibrationUserFilter(missingClient)).emails, ["founder@example.test"])
+    delete process.env.FOUNDER_CALIBRATION_EMAILS
+    assert.deepEqual((await resolveFounderCalibrationUserFilter(missingClient)).where.email, { in: [] })
+    assert.equal(await isFounderCalibrationUser("other@example.com", missingClient), false)
   } finally {
     if (previousAllowlist === undefined) delete process.env.FOUNDER_CALIBRATION_EMAILS
     else process.env.FOUNDER_CALIBRATION_EMAILS = previousAllowlist

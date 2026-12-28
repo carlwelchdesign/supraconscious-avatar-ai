@@ -2,6 +2,12 @@ import { test } from "node:test"
 import assert from "node:assert"
 import { isProtectedAppPath } from "../src/lib/protected-routes"
 
+test("privacy, terms, and urgent support are public without a session", () => {
+  for (const path of ["/privacy", "/terms", "/safety"]) {
+    assert.equal(isProtectedAppPath(path), false, path)
+  }
+})
+
 test("protected routes include the canonical guide path and legacy avatar path", () => {
   assert.equal(isProtectedAppPath("/guide"), true)
   assert.equal(isProtectedAppPath("/guide/stages"), true)

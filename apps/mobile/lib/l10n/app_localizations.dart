@@ -107,6 +107,144 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
   ];
 
+  /// No description provided for @urgentHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent help'**
+  String get urgentHelp;
+
+  /// No description provided for @urgentGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'If you or someone else is in immediate danger, call your local emergency number now. If you can, ask someone you trust to stay with you. This app cannot call for help.'**
+  String get urgentGuidance;
+
+  /// No description provided for @discardDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard draft'**
+  String get discardDraft;
+
+  /// No description provided for @discardDraftPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this draft from your journal and clear the editor?'**
+  String get discardDraftPrompt;
+
+  /// No description provided for @draftStillSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved draft is still in your journal.'**
+  String get draftStillSaved;
+
+  /// No description provided for @removeChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove choice'**
+  String get removeChoice;
+
+  /// No description provided for @removeChoicePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this saved choice?'**
+  String get removeChoicePrompt;
+
+  /// No description provided for @openInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this address in your browser'**
+  String get openInBrowser;
+
+  /// No description provided for @returnToJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to journal'**
+  String get returnToJournal;
+
+  /// No description provided for @policyPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get policyPrivacy;
+
+  /// No description provided for @policyTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms'**
+  String get policyTerms;
+
+  /// No description provided for @policySafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety'**
+  String get policySafety;
+
+  /// No description provided for @urgentSupportResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Find urgent support resources'**
+  String get urgentSupportResources;
+
+  /// No description provided for @addMoreContext.
+  ///
+  /// In en, this message translates to:
+  /// **'For a reflection, write at least 20 characters. You can open urgent support at any time.'**
+  String get addMoreContext;
+
+  /// No description provided for @discardFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t discard the draft. Try again when connected.'**
+  String get discardFailed;
+
+  /// No description provided for @consentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a moment to review and accept each required item before you begin.'**
+  String get consentRequired;
+
+  /// No description provided for @requiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'required'**
+  String get requiredLabel;
+
+  /// No description provided for @optionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'optional'**
+  String get optionalLabel;
+
+  /// No description provided for @consentPrivacyTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand what is stored and processed.'**
+  String get consentPrivacyTerms;
+
+  /// No description provided for @consentAiProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'I consent to AI processing for reflective responses.'**
+  String get consentAiProcessing;
+
+  /// No description provided for @consentPatternMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Optionally remember recurring signals. I can turn this off later in settings.'**
+  String get consentPatternMemory;
+
+  /// No description provided for @consentPilotParticipation.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand this is an early guided reflection experience.'**
+  String get consentPilotParticipation;
+
+  /// No description provided for @consentSafetyLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand this is not therapy, diagnosis, crisis care, or emergency monitoring.'**
+  String get consentSafetyLimits;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -287,10 +425,34 @@ abstract class AppLocalizations {
   /// **'Gentler handling'**
   String get gentlerHandling;
 
+  /// No description provided for @choiceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'You can choose to pause, rest, or leave this open. Only what you save stays with this reflection.'**
+  String get choiceHelp;
+
+  /// No description provided for @choiceSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get choiceSkip;
+
+  /// No description provided for @choiceSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'You can come back to this anytime.'**
+  String get choiceSkipped;
+
+  /// No description provided for @choiceAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a choice'**
+  String get choiceAdd;
+
   /// No description provided for @gentlerHandlingSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'The Guide will respond with extra care and a slower pace.'**
+  /// **'A shorter reflection with room to pause and no exercise.'**
   String get gentlerHandlingSubtitle;
 
   /// No description provided for @livingField.

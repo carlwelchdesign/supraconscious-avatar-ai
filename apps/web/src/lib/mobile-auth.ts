@@ -14,6 +14,7 @@ import type { UserRole } from "@inner-avatar/types"
 import { resolveSupportedLanguage } from "@inner-avatar/types/language"
 import { buildMobileMfaRequiredResponse, buildMobileSessionResponse } from "./mobile-api"
 import { readRequestLanguage } from "./language"
+import { MobileConsentSchema } from "./mobile-consent"
 
 export const MobileRegisterSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
@@ -34,9 +35,7 @@ export const MobileOAuthSchema = z.object({
   preferredLanguage: z.string().optional(),
 })
 
-export const MobileConsentSchema = z.object({
-  patternMemoryGranted: z.boolean().default(false),
-})
+export { MobileConsentSchema }
 
 export const MobileReflectionPreferencesSchema = z.object({
   patternMemoryEnabled: z.boolean(),
@@ -155,7 +154,7 @@ export async function getMobileSessionBody(userId?: string) {
 
 export async function acceptMobileConsent(userId: string, input: z.infer<typeof MobileConsentSchema>) {
   await prisma.$transaction([
-    ...REQUIRED_PILOT_CONSENTS.map((consentType) =>
+    ...input.requiredConsents.map((consentType) =>
       prisma.consentEvent.create({
         data: {
           userId,

@@ -18,7 +18,7 @@ const promptSelect = {
 export async function GET() {
   try {
     const user = await requireJournalAccessUser()
-    const today = getAppCalendarDate()
+    const today = getAppCalendarDate(new Date(), undefined, user.preferredLanguage)
     const [monthPrompts, draft] = await Promise.all([
       prisma.curriculumDay.findMany({
         where: {

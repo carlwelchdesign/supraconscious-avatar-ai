@@ -9,6 +9,87 @@ class AppLocalizationsEl extends AppLocalizations {
   AppLocalizationsEl([String locale = 'el']) : super(locale);
 
   @override
+  String get urgentHelp => 'Άμεση βοήθεια';
+
+  @override
+  String get urgentGuidance =>
+      'Αν εσύ ή κάποιος άλλος βρίσκεται σε άμεσο κίνδυνο, κάλεσε τώρα τον τοπικό αριθμό έκτακτης ανάγκης. Αν μπορείς, ζήτησε από κάποιο άτομο που εμπιστεύεσαι να μείνει μαζί σου. Η εφαρμογή δεν μπορεί να καλέσει βοήθεια.';
+
+  @override
+  String get discardDraft => 'Διαγραφή πρόχειρου';
+
+  @override
+  String get discardDraftPrompt =>
+      'Να διαγραφεί το πρόχειρο από το ημερολόγιο και να καθαριστεί το πεδίο κειμένου;';
+
+  @override
+  String get draftStillSaved =>
+      'Το αποθηκευμένο πρόχειρο παραμένει στο ημερολόγιό σου.';
+
+  @override
+  String get removeChoice => 'Διαγραφή επιλογής';
+
+  @override
+  String get removeChoicePrompt => 'Να διαγραφεί αυτή η αποθηκευμένη επιλογή;';
+
+  @override
+  String get openInBrowser =>
+      'Άνοιξε αυτή τη διεύθυνση στο πρόγραμμα περιήγησης';
+
+  @override
+  String get returnToJournal => 'Επιστροφή στο ημερολόγιο';
+
+  @override
+  String get policyPrivacy => 'Απόρρητο';
+
+  @override
+  String get policyTerms => 'Όροι χρήσης';
+
+  @override
+  String get policySafety => 'Ασφάλεια';
+
+  @override
+  String get urgentSupportResources => 'Βρες επείγουσα υποστήριξη';
+
+  @override
+  String get addMoreContext =>
+      'Για έναν στοχασμό γράψε τουλάχιστον 20 χαρακτήρες. Μπορείς να βρεις επείγουσα υποστήριξη ανά πάσα στιγμή.';
+
+  @override
+  String get discardFailed =>
+      'Η διαγραφή απέτυχε. Δοκίμασε ξανά όταν συνδεθείς.';
+
+  @override
+  String get consentRequired =>
+      'Πάρε λίγο χρόνο για να διαβάσεις και να αποδεχτείς κάθε υποχρεωτικό σημείο πριν ξεκινήσεις.';
+
+  @override
+  String get requiredLabel => 'υποχρεωτικό';
+
+  @override
+  String get optionalLabel => 'προαιρετικό';
+
+  @override
+  String get consentPrivacyTerms =>
+      'Κατανοώ τι αποθηκεύεται και τι επεξεργάζεται.';
+
+  @override
+  String get consentAiProcessing =>
+      'Συναινώ στην επεξεργασία από AI για στοχαστικές απαντήσεις.';
+
+  @override
+  String get consentPatternMemory =>
+      'Προαιρετικά να θυμάται επαναλαμβανόμενα σήματα. Μπορώ να το απενεργοποιήσω αργότερα στις ρυθμίσεις.';
+
+  @override
+  String get consentPilotParticipation =>
+      'Κατανοώ ότι αυτή είναι μια πρώιμη εμπειρία καθοδηγούμενου στοχασμού.';
+
+  @override
+  String get consentSafetyLimits =>
+      'Κατανοώ ότι αυτό δεν είναι θεραπεία, διάγνωση, φροντίδα κρίσης ή παρακολούθηση έκτακτης ανάγκης.';
+
+  @override
   String get appTitle => 'Supraconscious';
 
   @override
@@ -107,8 +188,21 @@ class AppLocalizationsEl extends AppLocalizations {
   String get gentlerHandling => 'Πιο ήπια προσέγγιση';
 
   @override
+  String get choiceHelp =>
+      'Μπορείς να κάνεις παύση, να ξεκουραστείς ή να το αφήσεις ανοιχτό. Μόνο ό,τι αποθηκεύσεις θα μείνει με αυτόν τον στοχασμό.';
+
+  @override
+  String get choiceSkip => 'Παράλειψη για τώρα';
+
+  @override
+  String get choiceSkipped => 'Μπορείς να επιστρέψεις όποτε θέλεις.';
+
+  @override
+  String get choiceAdd => 'Προσθήκη επιλογής';
+
+  @override
   String get gentlerHandlingSubtitle =>
-      'Ο Οδηγός θα απαντήσει με περισσότερη φροντίδα και πιο αργό ρυθμό.';
+      'Πιο σύντομος στοχασμός με χώρο για παύση και χωρίς άσκηση.';
 
   @override
   String get livingField => 'Ζωντανό πεδίο';
