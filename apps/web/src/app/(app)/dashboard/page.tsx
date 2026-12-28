@@ -422,12 +422,12 @@ export default async function DashboardPage({
                           {statuses.join(" · ")}
                         </p>
                         {founderFeedbackSummary ? (
-                          <p className="text-[11px] font-light text-[var(--plum-soft)]/60">
+                          <p className="text-[11px] font-light text-[var(--plum-soft)]/80">
                             {founderFeedbackSummary}
                           </p>
                         ) : null}
                         {founderReviewSummary ? (
-                          <p className="text-[11px] font-light text-[var(--plum-soft)]/60">
+                          <p className="text-[11px] font-light text-[var(--plum-soft)]/80">
                             {founderReviewSummary}
                           </p>
                         ) : null}

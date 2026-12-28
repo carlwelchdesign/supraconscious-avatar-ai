@@ -1552,6 +1552,7 @@ __metadata:
     "@sentry/nextjs": "npm:^10.69.0"
     "@simplewebauthn/browser": "npm:^13.3.0"
     "@tailwindcss/postcss": "npm:^4.2.4"
+    axe-core: "npm:^4.10.0"
     lucide-react: "npm:^1.12.0"
     next: "npm:16.2.4"
     next-intl: "npm:^4.13.2"

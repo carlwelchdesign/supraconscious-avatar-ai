@@ -207,14 +207,14 @@ export function VoiceSettingsSection({
           className="px-6 pb-5 pt-3 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between border-t"
           style={{ borderColor: "rgba(43,27,53,0.06)" }}
         >
-          <p className="text-[11px] font-light text-[var(--plum-soft)]/60 order-2 sm:order-1">
+          <p className="text-[11px] font-light text-[var(--plum-soft)]/80 order-2 sm:order-1">
             {messages.storageNote}
           </p>
           <button
             type="submit"
             disabled={isPending}
             className="order-1 sm:order-2 inline-flex items-center justify-center gap-2 text-[14px] font-medium px-6 py-3 sm:py-2.5 rounded-full transition-all disabled:opacity-60"
-            style={{ background: "var(--action-primary)", color: "#fff8ef" }}
+            style={{ background: "var(--action-primary)", color: "var(--action-on-primary)" }}
           >
             {isPending ? (
               <Loader2 className="w-4 h-4 animate-spin" />

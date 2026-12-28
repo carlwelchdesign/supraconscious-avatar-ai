@@ -15,7 +15,7 @@ const dimensionIcons = [Eye, BookOpenText, Shield, Brain, Lightbulb, Compass, Fo
 function CtaLink({ href, children, variant = "dark" }: { href: string; children: ReactNode; variant?: "dark" | "light" }) {
   const className =
     variant === "light"
-      ? "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[var(--action-primary)] px-6 py-3 text-sm font-medium text-[#fff8ef] shadow-[0_16px_48px_rgba(0,0,0,0.22)] transition hover:-translate-y-0.5 hover:bg-[var(--action-primary-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:ring-offset-2 focus:ring-offset-[var(--canvas)]"
+      ? "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[var(--action-primary)] px-6 py-3 text-sm font-medium text-[var(--action-on-primary)] shadow-[0_16px_48px_rgba(0,0,0,0.22)] transition hover:-translate-y-0.5 hover:bg-[var(--action-primary-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:ring-offset-2 focus:ring-offset-[var(--canvas)]"
       : "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[var(--primary)] px-6 py-3 text-sm font-medium text-[var(--cream)] shadow-[0_16px_48px_rgba(43,27,53,0.20)] transition hover:-translate-y-0.5 hover:bg-[var(--plum-mid)] focus:outline-none focus:ring-2 focus:ring-[var(--clay)] focus:ring-offset-2 focus:ring-offset-[var(--cream)]"
 
   return (
@@ -70,7 +70,7 @@ export default async function Home() {
             />
             <Link
               href={primaryHref}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--action-primary)] px-4 py-2 text-sm font-medium text-[#fff8ef] transition hover:-translate-y-px hover:bg-[var(--action-primary-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] sm:ml-auto sm:w-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--action-primary)] px-4 py-2 text-sm font-medium text-[var(--action-on-primary)] transition hover:-translate-y-px hover:bg-[var(--action-primary-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] sm:ml-auto sm:w-auto"
             >
               {user ? common.openJournal : common.begin}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -344,11 +344,11 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-[var(--cream)]/10 bg-[var(--primary)] px-5 py-10 text-[var(--cream)] md:px-8">
+      <footer className="border-t border-[var(--cream)]/10 bg-[var(--surface)] px-5 py-10 text-[var(--text-primary)] md:px-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 md:flex-row">
-          <span className="font-display text-lg font-light tracking-wide text-[var(--cream)]/55">{landing.footerBrand}</span>
-          <PublicPolicyLinks labels={common.policyLinks} className="text-[var(--cream)]/85" />
-          <span className="text-xs text-[var(--cream)]/25">© {new Date().getFullYear()} Supraconscious</span>
+          <span className="font-display text-lg font-light tracking-wide text-[var(--text-secondary)]">{landing.footerBrand}</span>
+          <PublicPolicyLinks labels={common.policyLinks} className="text-[var(--text-secondary)]" />
+          <span className="text-xs text-[var(--text-secondary)]">© {new Date().getFullYear()} Supraconscious</span>
         </div>
       </footer>
     </main>
@@ -392,7 +392,7 @@ function PricingPreview({
               key={plan.key}
               className="flex min-h-52 flex-col rounded-lg border border-[var(--border)] bg-[var(--cream)] p-6 shadow-[0_12px_38px_rgba(43,27,53,0.05)]"
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--clay)]">{plan.name}</p>
                   <div className="mt-4 flex items-end gap-2">
@@ -403,7 +403,7 @@ function PricingPreview({
                   </div>
                 </div>
                 {plan.featured ? (
-                  <span className="rounded-full bg-[var(--clay)]/12 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--clay)]">
+                  <span className="rounded-full bg-[var(--clay)]/12 px-3 py-1 text-xs font-semibold text-[var(--clay-light)]">
                     {pricing.recommended}
                   </span>
                 ) : null}

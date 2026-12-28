@@ -48,12 +48,7 @@ export function SavedSessionFeedbackForm({ action, councilSessionId, founderCali
             type="button"
             aria-pressed={feedbackType === value}
             onClick={() => setFeedbackType(value)}
-            className="min-h-11 rounded-full border px-3 py-1.5 text-sm font-medium transition hover:bg-[rgba(43,27,53,0.04)]"
-            style={{
-              borderColor: feedbackType === value ? "rgba(184,137,90,0.42)" : "rgba(43,27,53,0.08)",
-              background: feedbackType === value ? "rgba(184,137,90,0.1)" : "transparent",
-              color: feedbackType === value ? "var(--primary)" : "var(--plum-soft)",
-            }}
+            className="min-h-11 rounded-full border px-3 py-1.5 text-sm font-medium border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--clay-light)] aria-pressed:bg-[var(--text-primary)] aria-pressed:text-[var(--canvas)]"
           >
             {labels.feedbackTypes[value] ?? fallbackLabel}
           </button>

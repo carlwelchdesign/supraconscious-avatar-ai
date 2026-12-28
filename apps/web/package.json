@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@inner-avatar/config": "workspace:*",
+    "axe-core": "^4.10.0",
     "tsx": "^4.7.1"
   }
 }

@@ -28,13 +28,13 @@ export function LanguagePicker({
           </span>
           <span aria-hidden="true">▾</span>
         </summary>
-        <div className="absolute left-0 top-12 z-[60] min-w-[180px] overflow-hidden rounded-2xl border border-white/15 bg-[var(--primary)] py-1 shadow-2xl">
+        <div className="absolute left-0 top-12 z-[60] min-w-[180px] overflow-hidden rounded-2xl border border-white/15 bg-[var(--surface)] py-1 shadow-2xl">
           {languages.map((language) => (
             <a
               key={language.code}
               href={languageHref(language.code)}
               aria-current={language.code === currentLanguage ? "true" : undefined}
-              className="block px-4 py-3 text-sm font-medium text-[var(--cream)] hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+              className="block px-4 py-3 text-sm font-medium text-[var(--cream)] hover:underline focus:underline aria-[current=true]:bg-[var(--text-primary)] aria-[current=true]:text-[var(--canvas)]"
             >
               {language.flag} {language.nativeLabel}
             </a>

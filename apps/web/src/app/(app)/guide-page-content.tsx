@@ -19,7 +19,7 @@ export async function GuidePageContent() {
       </div>
 
       <div
-        className="observatory-panel relative overflow-hidden p-10"
+        className="observatory-panel relative overflow-hidden p-6 sm:p-10"
         style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--surface-raised) 96%, transparent), color-mix(in srgb, var(--signal-selection) 8%, var(--surface)))" }}
       >
         <span className="pointer-events-none absolute right-12 top-1/2 h-72 w-72 -translate-y-1/2 rounded-full opacity-15 blur-[80px]" style={{ background: "radial-gradient(circle, var(--clay), transparent)" }} />
@@ -63,8 +63,8 @@ export async function GuidePageContent() {
 
 function GuideTrait({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-full px-4 py-1.5 text-[12px] font-light" style={{ background: "rgba(244,237,228,0.08)", color: "rgba(244,237,228,0.65)" }}>
-      <span className="mr-1.5 font-medium text-[rgba(244,237,228,0.4)]">{label}</span>
+    <div className="rounded-full px-4 py-1.5 text-[12px] font-light" style={{ background: "rgba(244,237,228,0.08)", color: "var(--text-primary)" }}>
+      <span className="mr-1.5 font-medium text-[var(--text-secondary)]">{label}</span>
       {value}
     </div>
   )

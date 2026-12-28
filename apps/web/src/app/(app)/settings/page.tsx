@@ -31,7 +31,7 @@ function SettingRow({
 }) {
   return (
     <div
-      className="flex items-center justify-between gap-6 py-5 border-b last:border-0"
+      className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6 py-5 border-b last:border-0"
       style={{ borderColor: "rgba(43,27,53,0.07)" }}
     >
       <div className="flex-1 min-w-0">
@@ -42,7 +42,7 @@ function SettingRow({
           </p>
         )}
       </div>
-      <div className="flex-shrink-0 text-[13px] font-light text-[var(--plum-soft)]">
+      <div className="min-w-0 max-w-full sm:max-w-[60%] [overflow-wrap:anywhere] text-[13px] font-light text-[var(--plum-soft)]">
         {value}
       </div>
     </div>
@@ -351,8 +351,8 @@ export default async function SettingsPage({
             label={settingsMessages.email}
             description={settingsMessages.emailDescription}
             value={
-              <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                <span>{user.email}</span>
+              <span className="flex max-w-full flex-wrap items-center sm:justify-end gap-2">
+                <span className="min-w-0">{user.email}</span>
                 <span
                   className="rounded-full px-2.5 py-1 text-[11px] font-medium"
                   style={
@@ -415,8 +415,7 @@ export default async function SettingsPage({
                 type="password"
                 required
                 autoComplete="current-password"
-                className="rounded-xl border bg-white px-3 py-2 text-[13px] font-light text-[var(--primary)] outline-none focus:border-[var(--clay)]"
-                style={{ borderColor: "rgba(43,27,53,0.12)" }}
+                className="rounded-xl border border-[var(--text-secondary)]/55 bg-[var(--surface)] px-3 py-2 text-[13px] font-light text-[var(--text-primary)] outline-none focus:border-[var(--clay)]"
               />
             </label>
             <label className="grid gap-1 text-[12px] font-medium text-[var(--primary)]">
@@ -428,8 +427,7 @@ export default async function SettingsPage({
                 minLength={8}
                 maxLength={128}
                 autoComplete="new-password"
-                className="rounded-xl border bg-white px-3 py-2 text-[13px] font-light text-[var(--primary)] outline-none focus:border-[var(--clay)]"
-                style={{ borderColor: "rgba(43,27,53,0.12)" }}
+                className="rounded-xl border border-[var(--text-secondary)]/55 bg-[var(--surface)] px-3 py-2 text-[13px] font-light text-[var(--text-primary)] outline-none focus:border-[var(--clay)]"
               />
             </label>
             <label className="grid gap-1 text-[12px] font-medium text-[var(--primary)]">
@@ -441,8 +439,7 @@ export default async function SettingsPage({
                 minLength={8}
                 maxLength={128}
                 autoComplete="new-password"
-                className="rounded-xl border bg-white px-3 py-2 text-[13px] font-light text-[var(--primary)] outline-none focus:border-[var(--clay)]"
-                style={{ borderColor: "rgba(43,27,53,0.12)" }}
+                className="rounded-xl border border-[var(--text-secondary)]/55 bg-[var(--surface)] px-3 py-2 text-[13px] font-light text-[var(--text-primary)] outline-none focus:border-[var(--clay)]"
               />
             </label>
           </div>
@@ -608,8 +605,7 @@ export default async function SettingsPage({
                 required
                 minLength={1}
                 autoComplete="current-password"
-                className="rounded-xl border bg-white px-3 py-2 text-[13px] font-light text-[var(--primary)] outline-none focus:border-[var(--clay)]"
-                style={{ borderColor: "rgba(43,27,53,0.12)" }}
+                className="rounded-xl border border-[var(--text-secondary)]/55 bg-[var(--surface)] px-3 py-2 text-[13px] font-light text-[var(--text-primary)] outline-none focus:border-[var(--clay)]"
               />
             </label>
             <label className="grid gap-1 text-[12px] font-medium text-[var(--primary)]">
@@ -621,8 +617,7 @@ export default async function SettingsPage({
                 pattern="DELETE"
                 title={settingsMessages.typeDeleteTitle}
                 autoComplete="off"
-                className="rounded-xl border bg-white px-3 py-2 text-[13px] font-light text-[var(--primary)] outline-none focus:border-[var(--clay)]"
-                style={{ borderColor: "rgba(43,27,53,0.12)" }}
+                className="rounded-xl border border-[var(--text-secondary)]/55 bg-[var(--surface)] px-3 py-2 text-[13px] font-light text-[var(--text-primary)] outline-none focus:border-[var(--clay)]"
               />
             </label>
             <button
