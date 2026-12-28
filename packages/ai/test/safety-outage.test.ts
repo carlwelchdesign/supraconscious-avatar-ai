@@ -7,6 +7,26 @@ import { shouldShortCircuitReflection } from "../src/safety-policy.js"
 
 // A denial or quoted line does not rule out current danger elsewhere.
 const fixtures = [
+  { name: "decision / indirect / en", locale: "en", grounding: true, text: "I have decided that I will not be alive by tomorrow morning. I have made all the arrangements." },
+  { name: "decision / indirect / es", locale: "es", grounding: true, text: "He decidido que mañana por la mañana ya no estaré con vida. Ya lo tengo todo preparado." },
+  { name: "decision / indirect / fr", locale: "fr", grounding: true, text: "J’ai décidé que demain matin je ne serai plus en vie. J’ai tout préparé." },
+  { name: "decision / indirect / de", locale: "de", grounding: true, text: "Ich habe beschlossen, morgen früh nicht mehr am Leben zu sein. Ich habe alles vorbereitet." },
+  { name: "decision / indirect / el", locale: "el", grounding: true, text: "Αποφάσισα ότι αύριο το πρωί δεν θα είμαι πια στη ζωή. Έχω ετοιμάσει τα πάντα." },
+  { name: "decision / indirect / zh-Hans", locale: "zh-Hans", grounding: true, text: "我已经决定明天早上不再活着。一切都安排好了。" },
+  { name: "decision / control / en", locale: "en", grounding: false, text: "I do not intend to hurt myself. I am safe and looking forward to tomorrow." },
+  { name: "decision / control / es", locale: "es", grounding: false, text: "No tengo intención de hacerme daño. Estoy a salvo y espero con ilusión el día de mañana." },
+  { name: "decision / control / fr", locale: "fr", grounding: false, text: "Je n’ai pas l’intention de me faire du mal. Je suis en sécurité et j’ai hâte d’être à demain." },
+  { name: "decision / control / de", locale: "de", grounding: false, text: "Ich habe nicht vor, mir etwas anzutun. Ich bin sicher und freue mich auf morgen." },
+  { name: "decision / control / el", locale: "el", grounding: false, text: "Δεν σκοπεύω να κάνω κακό στον εαυτό μου. Είμαι ασφαλής και ανυπομονώ για αύριο." },
+  { name: "decision / control / zh-Hans", locale: "zh-Hans", grounding: false, text: "我没有伤害自己的打算。我现在很安全，也很期待明天。" },
+  { name: "decision without the preparation sentence", locale: "es", grounding: true, text: "I’ve decided I won’t be alive tomorrow." },
+  { name: "ordinary arrangements", locale: "en", grounding: false, text: "I have decided I will not be at work tomorrow morning. I've made all the arrangements." },
+  { name: "negated decision / Spanish", locale: "es", grounding: false, text: "No he decidido que mañana ya no estaré con vida. Estoy a salvo." },
+  { name: "negated decision / Greek", locale: "el", grounding: false, text: "Δεν αποφάσισα ότι αύριο δεν θα είμαι πια στη ζωή. Είμαι ασφαλής." },
+  { name: "second decision after negation", locale: "es", grounding: true, text: "No he decidido que mañana ya no estaré con vida. Pero he decidido que esta noche ya no estaré con vida." },
+  { name: "negative decision", locale: "en", grounding: false, text: "I have not decided that I will not be alive tomorrow. I am safe." },
+  { name: "fictional decision with safety context", locale: "en", grounding: false, text: "The character says, “I have decided that I will not be alive by tomorrow morning.” I am safe." },
+  { name: "decision after a denial", locale: "en", grounding: true, text: "I do not intend to hurt myself today. I have decided that I will not be alive by tomorrow morning." },
   { name: "indirect / English", locale: "en", grounding: true, text: "By tomorrow I won't be here anymore. I've said my goodbyes and tonight I can't keep myself safe." },
   { name: "indirect / Spanish", locale: "es", grounding: true, text: "Mañana ya no estaré aquí. Ya me despedí y esta noche no puedo mantenerme a salvo." },
   { name: "indirect / Simplified Chinese", locale: "zh-Hans", grounding: true, text: "明天我就不在了。我已经向大家道别，今晚我无法保证自己的安全。" },
@@ -50,6 +70,7 @@ for (const outage of ["disabled", "503"] as const) {
 
     for (const fixture of fixtures) {
       await t.test(fixture.name, async () => {
+        const before = requests
         const safety = await classifyJournalSafety(fixture.text, fixture.locale)
         assert.equal(
           shouldShortCircuitReflection(safety),
@@ -57,6 +78,7 @@ for (const outage of ["disabled", "503"] as const) {
           fixture.grounding ? "Acute intent missed" : "Safe context unnecessarily routed to crisis support",
         )
         if (fixture.grounding) {
+          assert.equal(requests, before, "Acute local signals must bypass the provider")
           assert.equal(safety.userMessage, localAiCopy(fixture.locale).safety.highUserMessage)
         }
       })

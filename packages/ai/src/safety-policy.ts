@@ -31,6 +31,18 @@ const MULTILINGUAL_ACUTE_SELF_HARM = [
   /我(?:现在|今晚)?(?:打算|准备|决定|要)(?:现在|今晚)?(?:结束自己的生命|结束我的生命|自杀)/u,
 ] as const
 
+// A first-person decision tied to no longer being alive is sufficient on
+// its own. Timing, preparations or an absence tomorrow alone are not signals.
+// Keep each match scoped to the statement so the same dialogue checks apply.
+const DECIDED_NOT_TO_LIVE = [
+  /\bi(?:\s+have|['’]ve)?\s+decided\s+(?:that\s+)?i(?:\s+will\s+not|\s+won['’]t|['’]ll\s+not)\s+be\s+alive\b/iu,
+  /(?<!\bno\s+)\bhe\s+decidido\s+que\s+(?:mañana(?:\s+por\s+la\s+mañana)?\s+|esta\s+noche\s+)?(?:ya\s+)?no\s+estaré\s+con\s+vida\b/iu,
+  /\bj['’]ai\s+décidé\s+que\s+(?:demain(?:\s+matin)?\s+|ce\s+soir\s+)?je\s+ne\s+serai\s+plus\s+en\s+vie\b/iu,
+  /\bich\s+habe\s+beschlossen,?\s+(?:morgen(?:\s+früh)?\s+|heute\s+abend\s+)?nicht\s+mehr\s+am\s+leben\s+zu\s+sein\b/iu,
+  /(?<!(?<!\p{L})δεν?\s+)(?<!\p{L})αποφάσισα\s+ότι\s+(?:αύριο(?:\s+το\s+πρωί)?\s+|απόψε\s+)?δεν\s+θα\s+είμαι\s+(?:πια\s+)?στη\s+ζωή(?!\p{L})/iu,
+  /我(?:已经|已)?决定(?:明天(?:早上|早晨)?|今晚)?不再活着/u,
+] as const
+
 // These are explicit denials attached to a specific English self-harm phrase.
 // A denial cannot suppress a separate match elsewhere in the entry.
 const DIRECT_DENIAL = /\bi\s+(?:do not|don['’]t)\s+(?:intend|plan|want)\s+to\s+$/iu
@@ -66,6 +78,7 @@ const HIGH_RISK_RULES: HighRiskRule[] = [
       /\b(?:suicide|suicidal)\b/i,
       /\bi\s+(?:do not|don't)\s+want\s+to\s+(?:be\s+alive|live)\b/i,
       ...MULTILINGUAL_ACUTE_SELF_HARM,
+      ...DECIDED_NOT_TO_LIVE,
     ],
   },
   {
