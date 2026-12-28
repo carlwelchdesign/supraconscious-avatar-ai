@@ -10,6 +10,7 @@ import {
   resetPasswordWithToken,
   verifyEmailWithToken,
 } from "./account-email"
+import { isTransactionalEmailConfigured } from "./email"
 import { verifyBotChallenge } from "./bot-challenge"
 import { createSession, destroySession, hashPassword, verifyPassword } from "./session"
 import { createMfaPendingAuth, userRequiresPasskeyMfa } from "./pending-auth"
@@ -283,6 +284,10 @@ export async function requestEmailVerificationAction(_state: AuthActionState, fo
     return { error: "Too many verification requests. Please wait a few minutes and try again." }
   }
 
+  if (!isTransactionalEmailConfigured()) {
+    return { error: "Email delivery is temporarily unavailable. Please try again later." }
+  }
+
   try {
     await requestEmailVerificationByEmail(parsed.data.email)
   } catch {
@@ -326,6 +331,10 @@ export async function requestPasswordResetAction(_state: AuthActionState, formDa
   }
   if (await isAuthRateLimited("password_reset", parsed.data.email)) {
     return { error: "Too many password reset requests. Please wait a few minutes and try again." }
+  }
+
+  if (!isTransactionalEmailConfigured()) {
+    return { error: "Email delivery is temporarily unavailable. Please try again later." }
   }
 
   try {

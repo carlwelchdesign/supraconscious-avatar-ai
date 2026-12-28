@@ -14,12 +14,12 @@ export type TransactionalEmailResult = {
 }
 
 export function isTransactionalEmailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.AUTH_EMAIL_FROM)
+  return Boolean(process.env.RESEND_API_KEY?.trim() && process.env.AUTH_EMAIL_FROM?.trim())
 }
 
 export async function sendTransactionalEmail(input: SendTransactionalEmailInput): Promise<TransactionalEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.AUTH_EMAIL_FROM
+  const apiKey = process.env.RESEND_API_KEY?.trim()
+  const from = process.env.AUTH_EMAIL_FROM?.trim()
 
   if (!apiKey || !from) {
     return { delivered: false, provider: "none", reason: "email_not_configured" }
