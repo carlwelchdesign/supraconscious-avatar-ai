@@ -163,7 +163,7 @@ export default async function PatternsPage({
 
           {/* Footnote */}
           <p
-            className="text-[12px] font-light text-[var(--plum-soft)]/60 leading-relaxed max-w-lg px-1"
+            className="text-[12px] font-light text-[var(--plum-soft)]/80 leading-relaxed max-w-lg px-1"
           >
             {patternMessages.footnote}
           </p>

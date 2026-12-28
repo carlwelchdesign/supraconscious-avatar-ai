@@ -12,6 +12,7 @@
   --border-subtle: rgba(43, 27, 53, 0.12);
   --border-active: #6D76CF;
   --action-primary: #A96532;
+  --action-on-primary: #FFFFFF;
   --action-primary-hover: #8F5127;
   --signal-selection: #6D76CF;
   --signal-success: #6F8C47;
@@ -115,6 +116,7 @@ body {
   --border-subtle: rgba(226, 199, 166, 0.18);
   --border-active: #7084FF;
   --action-primary: #C87432;
+  --action-on-primary: var(--canvas);
   --action-primary-hover: #DE8A43;
   --signal-selection: #8F91E8;
   --signal-success: #8DAE59;
@@ -223,7 +225,7 @@ body {
 .member-app :is(a, button)[class*="bg-[var(--primary)]"] {
   border-color: color-mix(in srgb, var(--action-primary) 78%, white) !important;
   background: var(--action-primary) !important;
-  color: #FFF8EF !important;
+  color: var(--action-on-primary) !important;
 }
 
 .member-app :is(a, button)[class*="bg-[var(--primary)]"]:hover {
@@ -320,7 +322,7 @@ body {
 .observatory-button-primary {
   border: 1px solid color-mix(in srgb, var(--action-primary) 78%, white);
   background: var(--action-primary);
-  color: #FFF8EF;
+  color: var(--action-on-primary);
   box-shadow: 0 12px 34px rgba(200, 116, 50, 0.2);
 }
 

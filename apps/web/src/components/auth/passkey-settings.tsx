@@ -122,7 +122,7 @@ export function PasskeySettings({ initialPasskeys }: PasskeySettingsProps) {
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {recoveryCodes.map((code) => (
-              <code key={code} className="rounded-lg bg-white px-3 py-2 text-[12px] text-[var(--primary)]">
+              <code key={code} className="rounded-lg bg-[var(--surface)] px-3 py-2 text-[12px] text-[var(--primary)]">
                 {code}
               </code>
             ))}

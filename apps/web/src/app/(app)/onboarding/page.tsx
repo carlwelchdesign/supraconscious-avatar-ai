@@ -76,7 +76,7 @@ export default async function OnboardingPage({
               <input name={name} type="checkbox" required={required} className="mt-1 h-4 w-4 accent-[var(--clay)]" />
               <span>
                 {onboarding.consents[name] ?? label}{" "}
-                <span className="text-[12px] text-[var(--plum-soft)]/60">
+                <span className="text-[12px] text-[var(--plum-soft)]/80">
                   {required ? onboarding.required : onboarding.optional}
                 </span>
               </span>
@@ -94,7 +94,7 @@ export default async function OnboardingPage({
       </form>
 
       {latestConsents.length > 0 && (
-        <p className="text-[12px] font-light text-[var(--plum-soft)]/60">
+        <p className="text-[12px] font-light text-[var(--plum-soft)]/80">
           {onboarding.existingConsent}
         </p>
       )}

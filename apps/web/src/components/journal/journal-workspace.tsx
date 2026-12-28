@@ -383,14 +383,10 @@ export function JournalWorkspace({
                 <button
                   key={prompt.scenario}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => applyCalibrationPrompt(prompt)}
                   disabled={busy}
-                  className="rounded-full border px-3 py-1.5 text-[11px] font-medium transition hover:bg-[rgba(43,27,53,0.04)] disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{
-                    borderColor: selected ? "rgba(184,137,90,0.42)" : "rgba(43,27,53,0.08)",
-                    background: selected ? "rgba(184,137,90,0.1)" : "transparent",
-                    color: selected ? "var(--primary)" : "var(--plum-soft)",
-                  }}
+                  className="rounded-full border px-3 py-1.5 text-[11px] font-medium border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--clay-light)] aria-pressed:bg-[var(--text-primary)] aria-pressed:text-[var(--canvas)] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {selected ? t("selectedPrefix") : ""}
                   {t(`calibrationScenarios.${prompt.scenario}`)}
@@ -508,7 +504,7 @@ export function JournalWorkspace({
                 readOnly={busy}
                 aria-busy={busy}
                 placeholder={t("journalPlaceholder")}
-                className="journal-lines min-h-[360px] w-full resize-none bg-transparent font-sans text-[18px] font-light leading-[1.95] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]/45 read-only:cursor-default read-only:opacity-75 sm:min-h-[400px] xl:min-h-[420px]"
+                className="journal-lines min-h-[360px] w-full resize-none bg-transparent font-sans text-[18px] font-light leading-[1.95] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]/80 read-only:cursor-default read-only:opacity-75 sm:min-h-[400px] xl:min-h-[420px]"
                 style={{ caretColor: "var(--clay)" }}
               />
             </div>
@@ -673,7 +669,7 @@ export function JournalWorkspace({
                   </div>
                 )}
                 {result.avatarResponse.closingLine && (
-                  <p className="text-[13px] font-light text-[var(--plum-soft)]/60 italic">
+                  <p className="text-[13px] font-light text-[var(--plum-soft)]/80 italic">
                     {result.avatarResponse.closingLine}
                   </p>
                 )}
@@ -700,7 +696,7 @@ export function JournalWorkspace({
                 )}
               </div>
             ) : (
-              <p className="font-display italic text-[15px] font-light text-[var(--plum-soft)]/60 leading-relaxed">
+              <p className="font-display italic text-[15px] font-light text-[var(--plum-soft)]/80 leading-relaxed">
                 {t("emptyReflection")}
               </p>
             )}

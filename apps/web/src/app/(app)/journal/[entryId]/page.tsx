@@ -288,7 +288,7 @@ export default async function JournalEntryPage({
             )}
 
             {r.closingLine && (
-              <p className="text-[13px] font-light italic text-[var(--cream)]/50 pt-1">
+              <p className="text-[13px] font-light italic text-[var(--text-secondary)] pt-1">
                 {r.closingLine}
               </p>
             )}

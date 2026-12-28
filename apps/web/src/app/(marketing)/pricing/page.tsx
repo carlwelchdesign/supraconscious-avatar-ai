@@ -63,29 +63,31 @@ export default async function PricingPage({
               key={plan.key}
               className="relative flex min-h-[420px] flex-col rounded-3xl border p-7"
               style={{
-                background: plan.featured ? "var(--primary)" : "var(--pearl)",
-                borderColor: plan.featured ? "var(--primary)" : "rgba(43,27,53,0.07)",
+                background: plan.featured ? "var(--surface)" : "var(--pearl)",
+                borderColor: plan.featured ? "var(--action-primary)" : "var(--border-subtle)",
                 boxShadow: plan.featured ? "0 18px 60px rgba(43,27,53,0.2)" : "0 8px 38px rgba(43,27,53,0.06)",
               }}
             >
-              {plan.featured && (
-                <span className="absolute right-5 top-5 rounded-full px-3 py-1 text-[10px] font-medium uppercase tracking-[0.12em]" style={{ background: "rgba(184,137,90,0.2)", color: "var(--clay-light)" }}>
-                  {pricing.recommended}
-                </span>
-              )}
               <div>
-                <p className={plan.featured ? "text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--clay-light)]" : "text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--clay)]"}>
-                  {plan.name}
-                </p>
-                <div className="mt-5 flex items-end gap-2">
-                  <span className={plan.featured ? "font-display text-[56px] font-light leading-none text-[var(--cream)]" : "font-display text-[56px] font-light leading-none text-[var(--primary)]"}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--clay-light)]">
+                    {plan.name}
+                  </p>
+                  {plan.featured && (
+                    <span className="rounded-full bg-[var(--clay)]/15 px-3 py-1 text-xs font-medium text-[var(--clay-light)]">
+                      {pricing.recommended}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-5 flex flex-wrap items-end gap-2">
+                  <span className="font-display text-[56px] font-light leading-none text-[var(--text-primary)]">
                     {plan.price}
                   </span>
-                  <span className={plan.featured ? "pb-1 text-[13px] font-light text-[var(--cream)]/55" : "pb-1 text-[13px] font-light text-[var(--plum-soft)]"}>
+                  <span className="pb-1 text-[13px] font-light text-[var(--text-secondary)]">
                     / {cadence}
                   </span>
                 </div>
-                <p className={plan.featured ? "mt-5 text-[14px] font-light leading-relaxed text-[var(--cream)]/68" : "mt-5 text-[14px] font-light leading-relaxed text-[var(--plum-soft)]"}>
+                <p className="mt-5 text-[14px] font-light leading-relaxed text-[var(--text-secondary)]">
                   {plan.description}
                 </p>
               </div>
@@ -97,7 +99,7 @@ export default async function PricingPage({
                       className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full"
                       style={{ background: plan.featured ? "var(--clay-light)" : "var(--clay)" }}
                     />
-                    <span className={plan.featured ? "text-[13px] font-light leading-relaxed text-[var(--cream)]/68" : "text-[13px] font-light leading-relaxed text-[var(--plum-soft)]"}>
+                    <span className="text-[13px] font-light leading-relaxed text-[var(--text-secondary)]">
                       {feature}
                     </span>
                   </li>
@@ -112,16 +114,16 @@ export default async function PricingPage({
                       type="submit"
                       disabled={!billingEnabled}
                       className={plan.featured
-                        ? "inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--clay)] px-5 py-3 text-[13px] font-medium text-[var(--cream)] transition-all hover:-translate-y-px hover:bg-[var(--clay-light)] disabled:cursor-not-allowed disabled:opacity-55"
-                        : "inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 text-[13px] font-medium text-[var(--primary)] transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-55"
+                        ? "inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--clay)] px-5 py-3 text-[13px] font-medium text-[var(--action-on-primary)] transition-all hover:-translate-y-px hover:bg-[var(--clay-light)] disabled:cursor-not-allowed disabled:bg-[var(--surface-raised)] disabled:text-[var(--text-secondary)] disabled:translate-y-0"
+                        : "inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 text-[13px] font-medium text-[var(--primary)] transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:bg-[var(--surface-raised)] disabled:text-[var(--text-secondary)] disabled:translate-y-0"
                       }
-                      style={plan.featured ? undefined : { borderColor: "rgba(43,27,53,0.1)" }}
+                      style={plan.featured ? undefined : { borderColor: "var(--border-subtle)" }}
                     >
                       {user ? plan.cta : pricing.signInFor.replace("{plan}", plan.name)}
                       <ArrowRight className="h-4 w-4" />
                     </button>
                     {!billingEnabled ? (
-                      <p className={plan.featured ? "mt-3 text-center text-[11px] font-light text-[var(--cream)]/45" : "mt-3 text-center text-[11px] font-light text-[var(--plum-soft)]/70"}>
+                      <p className="mt-3 text-center text-xs font-light text-[var(--text-secondary)]">
                         {pricing.checkoutDisabled}
                       </p>
                     ) : null}
@@ -130,7 +132,7 @@ export default async function PricingPage({
                   <Link
                     href={user ? "/journal" : "/register"}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 text-[13px] font-medium text-[var(--primary)] transition-all hover:-translate-y-px"
-                    style={{ borderColor: "rgba(43,27,53,0.1)" }}
+                    style={{ borderColor: "var(--border-subtle)" }}
                   >
                     {user ? pricing.continueFree : plan.cta}
                     <ArrowRight className="h-4 w-4" />
