@@ -52,9 +52,17 @@ Database/schema failures are caught and returned as form errors where possible.
 
 If the account has one or more enrolled passkeys, password login does not create the normal app session immediately. Instead it creates a short-lived pending MFA challenge cookie and redirects to `/mfa`. The normal `ia_web_session` is created only after successful passkey verification or one-time recovery-code use.
 
+## First registration
+
+The web and mobile registration paths create a session before scheduling verification through Next.js `after`. Onboarding still requires consent. Verification delivery is best effort and can be requested again.
+
+For a local regression check, use a disposable database with external services and OAuth disabled. From the repository root, start the built web server with `NODE_OPTIONS="--require=$PWD/apps/web/test/slow-mail.cjs"`, `RESEND_API_KEY=synthetic` and `AUTH_EMAIL_FROM=test@example.test`. The preload holds synthetic email for 11 seconds. With Chrome and Playwright available, run `REFLECTION_TEST_PORT=3339 REFLECTION_TEST_BROWSER=1 node --test apps/web/test/signup.e2e.mjs` using the actual loopback port. Check the server log for a held and completed message per signup.
+
 ## Social Login
 
-The public auth form offers Google and Apple login. Web flows use:
+Login and registration show each provider independently. Google requires a web client ID and secret. Apple requires a Services ID, team ID, key ID and a readable P-256 private key. Missing providers redirect from their start URL to login without creating a challenge. Presence checks cannot verify the provider console or the redirect URL.
+
+Web flows use:
 
 - `/api/auth/oauth/google/start`
 - `/api/auth/oauth/google/callback`
@@ -63,7 +71,7 @@ The public auth form offers Google and Apple login. Web flows use:
 
 Verified provider emails are linked to existing users when possible; otherwise a user is created with `emailVerified = true`. If that user has enrolled passkeys, the social login is held in the same pending MFA flow before a normal session is created.
 
-Mobile clients use `/api/mobile/auth/oauth` with a provider and verified identity token. Cookie-backed sessions remain the mobile session mechanism.
+Mobile clients use `/api/mobile/auth/oauth` with a provider and verified identity token. Cookie-backed sessions remain the mobile session mechanism. Native buttons default to hidden. Once the corresponding platform SDK and server audiences are configured, build with `--dart-define=INNER_COUNCIL_GOOGLE_SIGN_IN=true` or `--dart-define=INNER_COUNCIL_APPLE_SIGN_IN=true` for the supported provider on that platform.
 
 Required provider configuration:
 

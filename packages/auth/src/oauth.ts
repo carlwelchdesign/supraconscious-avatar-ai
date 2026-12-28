@@ -11,6 +11,27 @@ import { createMfaPendingAuth, createPendingAuthChallenge, readPendingAuthChalle
 
 export type OAuthProvider = "google" | "apple"
 
+export function configuredWebProviders(): OAuthProvider[] {
+  const providers: OAuthProvider[] = []
+  if (process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() && process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()) {
+    providers.push("google")
+  }
+  if (process.env.APPLE_OAUTH_CLIENT_ID?.trim() && process.env.APPLE_TEAM_ID?.trim() &&
+      process.env.APPLE_KEY_ID?.trim() && process.env.APPLE_PRIVATE_KEY?.trim()) {
+    try {
+      const key = createPrivateKey(applePrivateKey())
+      if (key.asymmetricKeyDetails?.namedCurve === "prime256v1") providers.push("apple")
+    } catch {
+      // A malformed signing key cannot complete the Apple code exchange.
+    }
+  }
+  return providers
+}
+
+function applePrivateKey() {
+  return requiredEnv("APPLE_PRIVATE_KEY").replace(/\\n/g, "\n")
+}
+
 type OAuthIdentity = {
   provider: OAuthProvider
   providerAccountId: string
@@ -267,7 +288,7 @@ async function appleClientSecret() {
   const teamId = requiredEnv("APPLE_TEAM_ID")
   const clientId = requiredEnv("APPLE_OAUTH_CLIENT_ID")
   const keyId = requiredEnv("APPLE_KEY_ID")
-  const privateKey = requiredEnv("APPLE_PRIVATE_KEY").replace(/\\n/g, "\n")
+  const privateKey = applePrivateKey()
   return new SignJWT({})
     .setProtectedHeader({ alg: "ES256", kid: keyId })
     .setIssuer(teamId)

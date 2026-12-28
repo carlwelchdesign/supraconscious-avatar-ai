@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { createOAuthAuthorizationUrl, type OAuthProvider } from "@inner-avatar/auth/oauth"
+import { configuredWebProviders, createOAuthAuthorizationUrl, type OAuthProvider } from "@inner-avatar/auth/oauth"
 import { requestOrigin } from "@/lib/request-origin"
 
 export async function GET(
@@ -8,6 +8,10 @@ export async function GET(
 ) {
   const { provider } = await params
   if (!isOAuthProvider(provider)) return NextResponse.redirect(new URL("/login?oauth=unsupported", request.url))
+
+  if (!configuredWebProviders().includes(provider)) {
+    return NextResponse.redirect(new URL("/login?oauth=unavailable", request.url))
+  }
 
   const url = new URL(request.url)
   const redirectTo = url.searchParams.get("next") ?? "/dashboard"
