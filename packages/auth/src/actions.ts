@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 import {
   requestEmailVerificationByEmail,
-  requestEmailVerificationForUser,
+  scheduleSignupVerification,
   requestPasswordResetByEmail,
   resetPasswordWithToken,
   verifyEmailWithToken,
@@ -111,13 +111,8 @@ export async function registerAction(_state: AuthActionState, formData: FormData
       },
     })
     await linkFounderParticipantIfConfigured(user.id, user.email)
-    try {
-      await requestEmailVerificationForUser(user)
-    } catch {
-      // Email delivery should not prevent account creation.
-    }
-
     await createSession(user.id, "web")
+    scheduleSignupVerification(user)
   } catch (error) {
     await recordAuthFailure("register", parsed.data.email)
     return { error: authDatabaseErrorMessage(error) }

@@ -1,5 +1,6 @@
 import "server-only"
 
+import { after } from "next/server"
 import { headers } from "next/headers"
 import { randomBytes } from "node:crypto"
 import { prisma } from "@inner-avatar/db"
@@ -22,6 +23,18 @@ export type AccountEmailRequestResult = {
   delivered: boolean
   provider: "resend" | "none"
   reason?: string
+}
+
+// Keep delivery alive after the response without blocking the first session.
+export function scheduleSignupVerification({ id, name, email }: UserEmailTarget) {
+  after(async () => {
+    try {
+      await requestEmailVerificationForUser({ id, name, email })
+    } catch {
+      // Verification can be requested again from the account screen.
+      console.warn("Signup verification could not be scheduled for delivery")
+    }
+  })
 }
 
 export async function requestEmailVerificationForUser(user: UserEmailTarget): Promise<AccountEmailRequestResult> {

@@ -1,7 +1,7 @@
 import "server-only"
 
 import { z } from "zod"
-import { requestEmailVerificationForUser } from "@inner-avatar/auth/account-email"
+import { scheduleSignupVerification } from "@inner-avatar/auth/account-email"
 import { PILOT_CONSENT_VERSION, OPTIONAL_PILOT_CONSENTS, REQUIRED_PILOT_CONSENTS } from "@inner-avatar/auth/consent"
 import { authenticateOAuthIdentity } from "@inner-avatar/auth/oauth"
 import { createMfaPendingAuth, userRequiresPasskeyMfa } from "@inner-avatar/auth/pending-auth"
@@ -71,8 +71,8 @@ export async function registerMobileUser(input: z.infer<typeof MobileRegisterSch
       },
     })
     await linkFounderParticipantIfConfigured(user.id, user.email)
-    requestEmailVerificationForUser(user).catch(() => undefined)
     await createSession(user.id, "web")
+    scheduleSignupVerification(user)
 
     return { ok: true as const, body: await getMobileSessionBody(user.id) }
   } catch (error) {

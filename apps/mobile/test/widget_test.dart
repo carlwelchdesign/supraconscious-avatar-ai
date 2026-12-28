@@ -500,9 +500,34 @@ void main() {
     await tester.tap(createAccountButton);
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.g_mobiledata), findsNothing);
+    expect(find.byIcon(Icons.apple), findsNothing);
     expect(find.text('Name'), findsOneWidget);
     expect(find.text('Create account'), findsOneWidget);
     expect(find.text('Use existing account'), findsOneWidget);
+  });
+
+  testWidgets('one registration tap opens the consent gate', (tester) async {
+    final api = _FakeApiClient(
+      _unauthenticated(),
+      loginSession: _onboardingRequired(),
+    );
+    await tester.pumpWidget(_testApp(api));
+    await tester.pumpAndSettle();
+    final begin = find.text('Begin your first reflection').first;
+    await tester.ensureVisible(begin);
+    await tester.tap(begin);
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Synthetic Tester');
+    await tester.enterText(fields.at(1), 'test@example.test');
+    await tester.enterText(fields.at(2), 'Synthetic-test!');
+    final submit = find.text('Create account');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(api.registrations, 1);
+    expect(find.byType(CheckboxListTile), findsNWidgets(5));
   });
 
   testWidgets('landing sign in opens login form', (tester) async {
@@ -514,6 +539,8 @@ void main() {
     await tester.tap(signIn);
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.g_mobiledata), findsNothing);
+    expect(find.byIcon(Icons.apple), findsNothing);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
@@ -1002,6 +1029,8 @@ class _FakeApiClient extends InnerCouncilApiClient {
     return session.copyWithLanguage(preferredLanguage);
   }
 
+  int registrations = 0;
+
   @override
   Future<MobileSession> register({
     required String name,
@@ -1009,6 +1038,7 @@ class _FakeApiClient extends InnerCouncilApiClient {
     required String password,
     String? preferredLanguage,
   }) async {
+    registrations++;
     final session = _loginSession ?? _session;
     return session.copyWithLanguage(preferredLanguage);
   }

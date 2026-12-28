@@ -500,18 +500,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
           ],
           const SizedBox(height: 20),
-          OutlinedButton.icon(
-            onPressed: _socialPending ? null : _loginWithGoogle,
-            icon: const Icon(Icons.g_mobiledata),
-            label: Text(l10n.continueWithGoogle),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _socialPending ? null : _loginWithApple,
-            icon: const Icon(Icons.apple),
-            label: Text(l10n.continueWithApple),
-          ),
-          const SizedBox(height: 12),
+          if (const bool.fromEnvironment('INNER_COUNCIL_GOOGLE_SIGN_IN')) ...[
+            OutlinedButton.icon(
+              onPressed: _socialPending ? null : _loginWithGoogle,
+              icon: const Icon(Icons.g_mobiledata),
+              label: Text(l10n.continueWithGoogle),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (const bool.fromEnvironment('INNER_COUNCIL_APPLE_SIGN_IN')) ...[
+            OutlinedButton.icon(
+              onPressed: _socialPending ? null : _loginWithApple,
+              icon: const Icon(Icons.apple),
+              label: Text(l10n.continueWithApple),
+            ),
+            const SizedBox(height: 12),
+          ],
           FilledButton(
             onPressed: _submit,
             child: Text(_register ? l10n.createAccount : l10n.signIn),

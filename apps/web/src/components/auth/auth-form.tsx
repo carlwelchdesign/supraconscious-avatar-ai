@@ -4,18 +4,20 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { useActionState } from "react"
 import { Loader2, ArrowRight } from "lucide-react"
+import type { OAuthProvider } from "@inner-avatar/auth/oauth"
 import type { AuthActionState } from "@inner-avatar/auth/actions"
 import { PublicPolicyLinks } from "@/components/layout/public-policy-links"
 import { TurnstileWidget } from "./turnstile-widget"
 
 type AuthFormProps = {
+  providers: OAuthProvider[]
   mode: "login" | "register"
   action: (state: AuthActionState, formData: FormData) => Promise<AuthActionState>
   defaultEmail?: string
   nextPath?: string
 }
 
-export function AuthForm({ mode, action, defaultEmail = "", nextPath = "" }: AuthFormProps) {
+export function AuthForm({ providers, mode, action, defaultEmail = "", nextPath = "" }: AuthFormProps) {
   const t = useTranslations("auth")
   const policyLinks = useTranslations("common.policyLinks")
   const [state, formAction, isPending] = useActionState(action, {})
@@ -55,29 +57,29 @@ export function AuthForm({ mode, action, defaultEmail = "", nextPath = "" }: Aut
         )}
       </div>
 
-      <div className="space-y-3">
-        <a
-          href={buildOAuthHref("google", nextPath)}
-          className="flex min-h-12 w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-6 py-3 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--secondary)]"
-        >
-          {t("continueWithGoogle")}
-        </a>
-        <a
-          href={buildOAuthHref("apple", nextPath)}
-          className="flex min-h-12 w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-6 py-3 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--secondary)]"
-        >
-          {t("continueWithApple")}
-        </a>
-        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-[var(--plum-soft)]">
-          <span className="h-px flex-1 bg-[rgba(43,27,53,0.08)]" />
-          {t("passwordDivider")}
-          <span className="h-px flex-1 bg-[rgba(43,27,53,0.08)]" />
+      {providers.length > 0 && (
+        <div className="space-y-3">
+          {providers.map(provider => (
+            <a
+              key={provider}
+              href={buildOAuthHref(provider, nextPath)}
+              className="flex min-h-12 w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-6 py-3 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--secondary)]"
+            >
+              {provider === "google" ? t("continueWithGoogle") : t("continueWithApple")}
+            </a>
+          ))}
+          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-[var(--plum-soft)]">
+            <span className="h-px flex-1 bg-[rgba(43,27,53,0.08)]" />
+            {t("passwordDivider")}
+            <span className="h-px flex-1 bg-[rgba(43,27,53,0.08)]" />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Form */}
       <form
         action={formAction}
+        aria-busy={isPending}
         className="space-y-4 rounded-3xl border p-7"
         style={{
           background: "var(--pearl)",
@@ -142,6 +144,7 @@ export function AuthForm({ mode, action, defaultEmail = "", nextPath = "" }: Aut
 
         {state.error && (
           <div
+            role="alert"
             className="rounded-xl px-4 py-3 text-[13px] font-light"
             style={{
               background: "rgba(191,64,64,0.07)",
@@ -200,7 +203,7 @@ function buildAlternateHref(path: "/login" | "/register" | "/forgot-password" | 
   return query ? `${path}?${query}` : path
 }
 
-function buildOAuthHref(provider: "google" | "apple", nextPath: string) {
+function buildOAuthHref(provider: OAuthProvider, nextPath: string) {
   const params = new URLSearchParams()
   if (nextPath) params.set("next", nextPath)
   const query = params.toString()
